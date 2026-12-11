@@ -1629,7 +1629,7 @@ function updateCitizens(dt){
     if(n.chat>0){n.chat-=dt;s.anim='wave';s.speed=0;g.rotation.y=Math.atan2(P.x-g.position.x,P.z-g.position.z);continue;}
     if((night||late)&&n.mode!=='home'){n.mode='home';n.path=trPath(n.node,n.home);if(n.sitting){n.sitting=false;}}
     if(n.mode==='sit'){
-      n.wait-=dt;s.anim='sit';s.speed=0;g.position.y=CITY.y-0.3;g.rotation.y=n.node.face;
+      n.wait-=dt;s.anim='sit';s.speed=0;g.position.y=CITY.y+0.62;g.position.x=n.node.x;g.position.z=n.node.z-Math.cos(n.node.face)*0.12;g.rotation.y=n.node.face;
       if(n.wait<=0){n.mode='idle';n.wait=0;g.position.y=CITY.y;}continue;
     }
     if(!n.path||!n.path.length){
