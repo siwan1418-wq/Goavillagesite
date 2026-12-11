@@ -865,7 +865,7 @@ function applyTod(){
 }
 
 // ---------- terrain ----------
-const SIZE=1500,SEG=420,LIM=720;
+const SIZE=2400,SEG=600,LIM_MAX=1150,LIM_STEPS=[720,900,1050,1150];let LIM=720;
 const terrainGeo=new T.PlaneGeometry(SIZE,SIZE,SEG,SEG);terrainGeo.rotateX(-Math.PI/2);
 {
   const pos=terrainGeo.attributes.position,N=pos.count,W=SEG+1;
@@ -937,9 +937,10 @@ function resolveColliders(x,z,pr){
 // ---------- trees / rocks / flowers ----------
 function addTrees(){
   const rnd=mulberry32(1234);const pines=[],broad=[];
-  for(let gx=-LIM;gx<=LIM;gx+=5.6)for(let gz=-LIM;gz<=LIM;gz+=5.6){
+  for(let gx=-LIM_MAX;gx<=LIM_MAX;gx+=5.6)for(let gz=-LIM_MAX;gz<=LIM_MAX;gz+=5.6){
     const x=gx+(rnd()-0.5)*3.6,z=gz+(rnd()-0.5)*3.6;
     if(x<-98)continue;
+    if((Math.abs(gx)>720||Math.abs(gz)>720)&&rnd()<0.5)continue;
     if(Math.hypot(x,z)>300&&rnd()<0.55)continue;
     if(zoneT(x,z)>0||cityT(x,z)>0)continue;
     const h=hFn(x,z);
@@ -2509,15 +2510,15 @@ function poseAvatar(av,dt,t){
     case 'clap':{const ph=av.phase+=dt*13,c=0.5+0.5*Math.sin(ph);taLx=taRx=-0.95;taLz=0.28+c*0.26;taRz=-(0.28+c*0.26);teL=teR=1.15;hrx=0.05;brx=0.04;break;}
     case 'cheer':{const ph=av.phase+=dt*9;taLx=taRx=-2.85;taLz=-0.35;taRz=0.35;teL=teR=0.15;by=Math.abs(Math.sin(ph))*0.14;tlL=tlR=0.1;tkL=tkR=0.2+Math.abs(Math.sin(ph))*0.3;hrx=-0.15;break;}
     case 'bow':{const b=Math.max(0,Math.sin(tt*1.3));brx=b*1.0;hrx=b*0.25;taLx=taRx=0.15+b*0.3;taLz=0.12;taRz=-0.12;teL=teR=0.1;break;}
-    case 'salute':{taRx=-1.25;taRz=0.55;teR=2.3;taLz=0.07;hry=0;break;}
+    case 'salute':{taRx=-1.6;taRz=-0.5;teR=1.65;taLz=0.07;hry=0;break;}
     case 'point':{av.phase+=dt*3;taRx=-1.55;taRz=0.08;teR=0.05;hry=0.1;break;}
     case 'shrug':{const ph=av.phase+=dt*4;taLx=taRx=-0.55;taLz=-0.25;taRz=0.25;teL=teR=1.3+Math.sin(ph)*0.1;brz=Math.sin(ph)*0.04;hrx=-0.05;break;}
-    case 'think':{av.phase+=dt*2;taRx=-1.15;taRz=-0.1;teR=2.35;taLx=-0.65;taLz=-0.05;teL=1.6;hrx=0.12;hry=0.25;break;}
+    case 'think':{av.phase+=dt*2;taRx=-0.7;taRz=-0.9;teR=1.95;taLx=-0.8;taLz=0.6;teL=1.5;hrx=0.12;hry=0.25;break;}
     case 'thumbs':{const ph=av.phase+=dt*6;taRx=-1.0;taRz=0.15;teR=1.55+Math.sin(ph)*0.1;by=Math.abs(Math.sin(ph*0.5))*0.02;break;}
     case 'spin':{av.spinA=(av.spinA||0)+dt*7;taLz=-1.35;taRz=1.35;taLx=taRx=0;teL=teR=0.1;tlL=0.1;tlR=-0.1;break;}
     case 'laugh':{const ph=av.phase+=dt*16;av.talk=0.3;smile=1.5;taLx=taRx=-0.55;taLz=0.15;taRz=-0.15;teL=teR=1.0;hrx=-0.3+Math.sin(ph)*0.08;by=Math.abs(Math.sin(ph))*0.03;brx=-0.1;break;}
     case 'stretch':{av.phase+=dt*1.5;taLx=taRx=-2.9;taLz=-0.1;taRz=0.1;teL=teR=0.1;brx=-0.28;hrx=-0.3;by=0.02;break;}
-    case 'cry':{const ph=av.phase+=dt*14;closed=true;smile=0.3;taLx=taRx=-1.25;taLz=0.28;taRz=-0.28;teL=teR=2.4;hrx=0.45;brz=Math.sin(ph)*0.03;by=Math.sin(ph)*0.006;break;}
+    case 'cry':{const ph=av.phase+=dt*14;closed=true;smile=0.3;taLx=taRx=-1.0;taLz=0.9;taRz=-0.9;teL=teR=1.9;hrx=0.45;brz=Math.sin(ph)*0.03;by=Math.sin(ph)*0.006;break;}
     case 'sit':tlL=tlR=-1.5;tkL=tkR=1.5;taLx=taRx=-0.4;teL=teR=0.6;by=-0.52;brx=-0.04;break;
     case 'fish':{av.phase+=dt*2;taRx=-1.05+Math.sin(av.phase)*0.05;taLx=-0.8;teR=0.5;teL=0.7;rod=true;hrx=0.12;break;}
     case 'swim':{const ph=av.phase+=dt*5;tlL=Math.sin(ph*2)*0.4;tlR=-tlL;tkL=tkR=0.3;taLx=ph%(Math.PI*2)-Math.PI*2;taRx=(ph+Math.PI)%(Math.PI*2)-Math.PI*2;teL=teR=0.1;brx=1.05;hrx=-0.85;by=-0.15;break;}
@@ -2525,7 +2526,7 @@ function poseAvatar(av,dt,t){
     case 'jump':tlL=-0.5;tlR=-0.2;tkL=0.9;tkR=0.6;taLx=taRx=-2.2;taLz=0.3;taRz=-0.3;teL=teR=0.2;break;
     case 'chop':case 'mine':{const ph=av.phase+=dt*9,sw=Math.sin(ph);taRx=-2.0+sw*1.0;taLx=-1.8+sw*1.0;teR=teL=0.3-sw*0.3;tlL=0.15;tlR=-0.15;tkL=tkR=0.25;brx=0.2+sw*0.14;bry=sw*0.12;hrx=0.1;break;}
     case 'cook':{const ph=av.phase+=dt*6;taRx=-1.1;teR=0.8+Math.sin(ph)*0.3;taLx=-0.5;teL=0.6;brx=0.15;hrx=0.25;break;}
-    case 'eat':{const ph=av.phase+=dt*7;taRx=-1.0;teR=2.2+Math.sin(ph)*0.15;taLx=0;hrx=0.05+Math.sin(ph)*0.06;break;}
+    case 'eat':{const ph=av.phase+=dt*7;taRx=-0.85;taRz=-0.9;teR=1.7+Math.sin(ph)*0.12;taLx=0;hrx=0.05+Math.sin(ph)*0.06;break;}
     case 'sleep':closed=true;taLx=-0.1;taRx=-0.3;teR=0.6;break;
     default:{ // standing idle: breathing, weight shift, curious head, tiny arm sway
       av.phase+=dt*2;const sw=Math.sin(tt*0.7+av.phase*0.1);
@@ -3385,9 +3386,24 @@ function adminBanInfo(cfg,id,name){
   return null;
 }
 let ADMIN_CFG=null,NAMEMODE='on';
+function applyGifts(){
+  const cfg=ADMIN_CFG;if(!cfg||mode!=='play'||ADMIN.banned)return;
+  const key='goa-village:gift:'+(S.account||'guest');let last=0;try{last=+localStorage.getItem(key)||0;}catch(e){}
+  const list=[];
+  if(cfg.giftAll&&+cfg.giftAll.t>last)list.push(cfg.giftAll);
+  if(S.account&&cfg.gifts&&cfg.gifts[S.account]&&+cfg.gifts[S.account].t>last)list.push(cfg.gifts[S.account]);
+  if(!list.length)return;
+  list.sort((a,b)=>a.t-b.t);
+  for(const gf of list){const n=Math.max(0,Math.floor(+gf.n||0));
+    if(gf.mode==='set'){S.money=n;setMoneyText();refreshSheet();markDirty(false);sysLine('[관리자] 코인이 '+fmt(n)+'로 설정됐어요');}
+    else if(n>0){addMoney(n);sysLine('[관리자] 코인 '+fmt(n)+'을(를) 받았어요');}}
+  try{localStorage.setItem(key,String(Math.max(...list.map(x=>+x.t))));}catch(e){}
+}
+setInterval(()=>{try{applyGifts();}catch(e){}},2500);
 function applyAdmin(cfg){
   ADMIN_CFG=cfg||{};
   NAMEMODE=(cfg.nameTags==='off'||cfg.nameTags==='near')?cfg.nameTags:'on';
+  LIM=LIM_STEPS[clamp(Math.floor(+cfg.expand||0),0,LIM_STEPS.length-1)];
   ECON.price=clamp(+cfg.price||1,0.1,10);ECON.wage=clamp(+cfg.wage||1,0.1,10);
   if(Number.isFinite(+cfg.epoch)){let e=0;try{e=+localStorage.getItem('goa-village:epoch')||0;}catch(x){}
     if(+cfg.epoch>e){try{['goa-village:guest:v1','goa-village:estate','goa-village:vil','goa-village:lastid'].forEach(k=>localStorage.removeItem(k));localStorage.setItem('goa-village:epoch',String(+cfg.epoch));}catch(x){}
