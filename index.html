@@ -771,7 +771,8 @@ const BLOCKS=[null,
   {n:'마루 바닥',c:'#c99a63',p:8},{n:'빨간 카펫',c:'#b8323a',p:6,s:'rug',k:'flat'},{n:'파란 카펫',c:'#3b5f9c',p:6,s:'rug',k:'flat'},
   {n:'액자',c:'#d8b25a',p:20,s:'frame',k:'flat'},{n:'커튼',c:'#c75b6b',p:16,s:'curtain',k:'flat'},{n:'TV',c:'#2b2d42',p:60,s:'tv'},
   {n:'냉장고',c:'#e8edf0',p:55,s:'fridge'},{n:'싱크대',c:'#d9d4c7',p:40,s:'sink'},{n:'변기',c:'#f4f4f4',p:30,s:'toilet'},{n:'욕조',c:'#f4f4f4',p:45,s:'bath'},
-  {n:'피아노',c:'#25252b',p:90,s:'piano'},{n:'샹들리에',c:'#ffe7a8',p:50,s:'chandelier',k:'flat'}];
+  {n:'피아노',c:'#25252b',p:90,s:'piano'},{n:'샹들리에',c:'#ffe7a8',p:50,s:'chandelier',k:'flat'},
+  {n:'빨간 등불',c:'#ff4a4a',p:20,k:'lamp'},{n:'초록 등불',c:'#4aff7a',p:20,k:'lamp'},{n:'파란 등불',c:'#4aa8ff',p:20,k:'lamp'},{n:'보라 등불',c:'#b06aff',p:20,k:'lamp'},{n:'분홍 등불',c:'#ff7ac8',p:20,k:'lamp'},{n:'하얀 등불',c:'#ffffff',p:20,k:'lamp'}];
 const CELLS_N=12*12*LOT.h;
 function cellIdx(x,y,z){return (y*12+z)*12+x;}
 function encodeCells(a){let s='';for(let i=0;i<a.length;i++)s+=String.fromCharCode(48+a[i]);return s;}
@@ -1196,7 +1197,7 @@ function addTrees(){
     if(sD<8)continue;
     const f=fbm(x*0.018+50,z*0.018-20);
     const dens=sstep(0.38,0.62,f)*(1-sstep(30,44,h)*0.8);
-    if(rnd()>dens)continue;
+    if(rnd()>dens*0.4)continue;
     const sl=Math.abs(hFn(x+2,z)-h)+Math.abs(hFn(x,z+2)-h);
     if(sl>2.4)continue;
     const g=fbm(x*0.03,z*0.03);
@@ -5364,7 +5365,7 @@ window.addEventListener('resize',resize);resize();
 todCur=0;applyTod();
 /* ================= Christmas edition ================= */
 var SCOPE={on:false,p:null},SCOPE_M=null;
-var XS=(function(){try{return Object.assign({lamp:'xmas',snow:1,lights:1,bgm:1,vol:0.35},JSON.parse(localStorage.getItem('goaXmas')||'{}'));}catch(e){return {lamp:'xmas',snow:1,lights:1,bgm:1,vol:0.35};}})();
+var XS=(function(){try{return Object.assign({lamp:'#ffe08a',snow:1,lights:1,bgm:1,vol:0.35},JSON.parse(localStorage.getItem('goaXmas')||'{}'),{lamp:'#ffe08a'});}catch(e){return {lamp:'xmas',snow:1,lights:1,bgm:1,vol:0.35};}})();
 function xsSave(){try{localStorage.setItem('goaXmas',JSON.stringify(XS));}catch(e){}}
 var LAMPS=[['따뜻','#ffe08a'],['빨강','#ff4a4a'],['초록','#4aff7a'],['파랑','#4aa8ff'],['보라','#b06aff'],['분홍','#ff7ac8'],['하양','#ffffff'],['🎄 트리','xmas']];
 var XC=['#ff4a4a','#4aff7a','#ffd23b','#ffffff'].map(c=>new T.Color(c)),XN=0;
@@ -5400,7 +5401,6 @@ function xWreath(x,y,z){const g=new T.Group();g.position.set(x,y,z);world.add(g)
 function addXmas(){
   const cx=CAMP.x,cz=CAMP.z,P3=(x,z,h)=>new T.Vector3(x,hFn(x,z)+h,z);
   xTree(cx+10,cz-2,1.5,true);
-  [[-8,5],[10,-5],[4,-11],[-9,-1],[14,8],[-5,16]].forEach(q=>xTree(cx+q[0],cz+q[1],0.7,false));
   // entrance arch: wreaths + garland
   const az=cz+25,ay=hFn(cx,az);[-4.6,4.6].forEach(dx=>xWreath(cx+dx,hFn(cx+dx,az)+3.0,az+0.35));xWreath(cx,ay+3.35,az+0.2);
   xGarland(P3(cx-4.6,az,4.1),P3(cx+4.6,az,4.1),0.9,34,1);
@@ -5448,10 +5448,10 @@ function simplePlane(){const g=new T.Group();const f=mesh(new T.CylinderGeometry
   mesh(new T.BoxGeometry(1.3,2.2,0.12),'#d8232a',-5.8,2.6,0,g);mesh(new T.BoxGeometry(1.2,0.1,4.2),'#c9ccd6',-5.8,1.6,0,g);return g;}
 function loadPlane(){const done=p=>{planeProto=p;planeWait.splice(0).forEach(f=>f());};
   if(!T.GLTFLoader){done(simplePlane());return;}
-  new T.GLTFLoader().load('assets/learjet.glb',gl=>{const o=gl.scene,h=new T.Group();h.add(o);let bb=new T.Box3().setFromObject(o),sz=bb.getSize(new T.Vector3());
+  new T.GLTFLoader().load('learjet.glb',gl=>{const o=gl.scene,h=new T.Group();h.add(o);let bb=new T.Box3().setFromObject(o),sz=bb.getSize(new T.Vector3());
     const k=14/sz.z;o.scale.setScalar(k);bb=new T.Box3().setFromObject(o);sz=bb.getSize(new T.Vector3());const c=bb.getCenter(new T.Vector3());
     o.position.set(-c.x,-bb.min.y,-c.z);o.traverse(m=>{if(m.isMesh){m.castShadow=true;[].concat(m.material).forEach(q=>{if(q.metalness!==undefined){q.metalness=Math.min(q.metalness,0.15);q.roughness=Math.max(q.roughness,0.5);if(q.emissive)q.emissive.setHex(0x40424e);}});}});
-    const w=new T.Group();w.add(h);h.rotation.y=-Math.PI/2;done(w);},undefined,()=>done(simplePlane()));}
+    o.traverse(m=>{if(/blurred|_slow_|_vis_|attpt/i.test(m.name||''))m.visible=false;});const w=new T.Group();w.add(h);h.rotation.y=Math.PI/2;done(w);},undefined,()=>done(simplePlane()));}
 function withPlane(cb){if(planeProto)cb(planeProto.clone());else planeWait.push(()=>cb(planeProto.clone()));}
 function xMsg(html,btns){const o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45)';
   const c=document.createElement('div');c.style.cssText='width:min(340px,90vw);max-height:80vh;overflow:auto;background:#fcf8ee;border-radius:20px;padding:18px;font:15px sans-serif;color:#222';c.innerHTML=html;
@@ -5506,7 +5506,7 @@ function addAirport(){loadPlane();AIRP=flatSpot(60,140,60,20);const x=AIRP.x,y=A
   mesh(new T.BoxGeometry(24,0.6,11),'#9fb4d6',tx,y+6.3,tz);mesh(new T.BoxGeometry(23,2.4,0.3),new T.MeshLambertMaterial({color:0x9fd0ff,transparent:true,opacity:0.45}),tx,y+3,tz-4.4);
   const bd=new T.Mesh(new T.BoxGeometry(12,1.4,0.25),boardMat('고아산 국제공항 ✈','#1b2347','#ffe9a0'));bd.position.set(tx,y+7.4,tz+5.4);world.add(bd);
   mesh(new T.BoxGeometry(7,1.1,1.4),'#c7a36b',tx,y+0.6,tz);addCollider(tx-2,tz,1);addCollider(tx+2,tz,1);
-  xGarland(new T.Vector3(tx-12,y+6.1,tz+5.4),new T.Vector3(tx+12,y+6.1,tz+5.4),0.6,24,1);xWreath(tx-5.5,y+7.4,tz+5.6);xWreath(tx+5.5,y+7.4,tz+5.6);xTree(tx+14,tz+2,1.1,true);
+  xGarland(new T.Vector3(tx-12,y+6.1,tz+5.4),new T.Vector3(tx+12,y+6.1,tz+5.4),0.6,24,1);xWreath(tx-5.5,y+7.4,tz+5.6);xWreath(tx+5.5,y+7.4,tz+5.6);
   interacts.push({x:tx,z:tz+1.6,r:3.2,label:()=>'🎫 항공권 구매',act:()=>ticketShop()});
   // parked jets
   [[x-8,z+8],[x+20,z+8],[x+48,z+8]].forEach((q,i)=>{const h=new T.Group();h.position.set(q[0],y+0.1,q[1]);world.add(h);apPlanes.push(h);withPlane(m=>h.add(m));addCollider(q[0],q[1],2.5);
@@ -5516,9 +5516,9 @@ function addAirport(){loadPlane();AIRP=flatSpot(60,140,60,20);const x=AIRP.x,y=A
   pl.forEach(p=>{const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=p.name;b.addEventListener('click',()=>{teleport(p.x,p.z);mapsheet.hidden=true;toast(p.name+'(으)로 이동했어요');});box.appendChild(b);});}
 
 /* ---- BGM: plays only while at least one player is in the world ---- */
-var BG={a:new Audio(),i:0,f:['audio/jazzy-christmas.mp3','audio/calm-piano.mp3','audio/warm-piano.mp3']};
+var BG={a:new Audio(),i:0,f:['jazzy-christmas.mp3','calm-piano.mp3','warm-piano.mp3']};
 BG.a.preload='none';BG.a.addEventListener('ended',()=>{BG.i=(BG.i+1)%BG.f.length;BG.a.src=BG.f[BG.i];BG.a.play().catch(()=>{});});
-function bgmTick(){const n=(mode==='play'?1:0)+(remotes.size||0),want=XS.bgm&&n>=1&&!document.hidden;BG.a.volume=XS.vol;
+function bgmTick(){const n=(mode==='play'?1:0)+(remotes.size||0),want=XS.bgm&&SFX.enabled()&&n>=1&&!document.hidden;BG.a.volume=XS.vol;
   if(want&&BG.a.paused){if(!BG.a.getAttribute('src'))BG.a.src=BG.f[BG.i];BG.a.play().catch(()=>{});}else if(!want&&!BG.a.paused)BG.a.pause();}
 /* ---- per-frame ---- */
 function updateXmas(t,dt){
@@ -5536,19 +5536,7 @@ function updateXmas(t,dt){
 }
 /* ---- control panel ---- */
 var xPanel=null;
-function xUI(){const w=document.createElement('div');xPanel=w;w.style.cssText='position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 150px);z-index:30;font:13px sans-serif;display:none';
-  const b=document.createElement('button');b.textContent='🎄';b.style.cssText='width:44px;height:44px;border-radius:50%;border:0;background:rgba(14,22,17,.6);font-size:22px;cursor:pointer;float:right';
-  const p=document.createElement('div');p.style.cssText='display:none;clear:both;margin-top:6px;width:210px;padding:10px;border-radius:14px;background:rgba(14,22,17,.82);color:#fff';
-  const lab=t=>{const d=document.createElement('div');d.textContent=t;d.style.cssText='margin:6px 0 4px;opacity:.8';return d;};
-  p.appendChild(lab('💡 전등 색'));const row=document.createElement('div');row.style.cssText='display:flex;flex-wrap:wrap;gap:5px';
-  LAMPS.forEach(l=>{const c=document.createElement('button');c.textContent=l[0];c.style.cssText='border:2px solid transparent;border-radius:12px;padding:4px 8px;cursor:pointer;font-size:12px;color:#111;background:'+(l[1]==='xmas'?'linear-gradient(90deg,#ff4a4a,#4aff7a)':l[1]);
-    c.onclick=()=>{XS.lamp=l[1];xsSave();mark();};c._v=l[1];row.appendChild(c);});p.appendChild(row);
-  const mark=()=>Array.from(row.children).forEach(c=>c.style.borderColor=c._v===XS.lamp?'#fff':'transparent');mark();
-  const tg=(txt,key)=>{const c=document.createElement('label');c.style.cssText='display:flex;gap:6px;align-items:center;margin-top:6px';const i=document.createElement('input');i.type='checkbox';i.checked=!!XS[key];i.onchange=()=>{XS[key]=i.checked?1:0;xsSave();if(key==='bgm')bgmTick();};c.append(i,txt);p.appendChild(c);};
-  tg('✨ 트리 조명','lights');tg('❄️ 눈','snow');tg('🎵 크리스마스 BGM','bgm');
-  const v=document.createElement('input');v.type='range';v.min=0;v.max=1;v.step=0.05;v.value=XS.vol;v.style.cssText='width:100%;margin-top:6px';v.oninput=()=>{XS.vol=+v.value;xsSave();BG.a.volume=XS.vol;};p.appendChild(v);
-  b.onclick=()=>{p.style.display=p.style.display==='none'?'block':'none';};w.append(b,p);document.body.appendChild(w);
-  const first=()=>{bgmTick();};addEventListener('pointerdown',first);addEventListener('keydown',first);}
+function xUI(){const first=()=>{bgmTick();};addEventListener('pointerdown',first);addEventListener('keydown',first);}
 
 function frame(now){
   requestAnimationFrame(frame);
