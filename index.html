@@ -4427,10 +4427,10 @@ interacts.push(BOAT_IT);
 function ensureSubUI(){
   if(subTint)return;
   subTint=document.createElement('div');subTint.style.cssText='position:fixed;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse at center,rgba(20,120,170,0.35),rgba(4,40,80,0.62));display:none';document.body.appendChild(subTint);
-  subBtns=document.createElement('div');subBtns.style.cssText='position:fixed;left:max(10px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 370px);z-index:31;display:none;flex-direction:column;gap:6px';
-  slbBtn=document.createElement('button');slbBtn.type='button';slbBtn.style.cssText='padding:12px 14px;border-radius:14px;border:0;background:rgba(150,30,30,0.88);color:#fff;font-weight:700;font-size:14px;touch-action:none';slbBtn.addEventListener('pointerdown',e=>{e.preventDefault();slbReq=true;});subBtns.appendChild(slbBtn);
-  {const ab=document.createElement('button');ab.type='button';ab.textContent='🎯 조준 (C)';ab.style.cssText='padding:12px 14px;border-radius:14px;border:0;background:rgba(190,60,30,0.9);color:#fff;font-weight:700;font-size:14px;touch-action:none';ab.addEventListener('pointerdown',e=>{e.preventDefault();aimToggle();});subBtns.appendChild(ab);}
-  [['⬆ 부상 (X)','x'],['⬇ 잠수 (Z)','z']].forEach(([t,key])=>{const bt=document.createElement('button');bt.type='button';bt.textContent=t;bt.style.cssText='padding:12px 14px;border-radius:14px;border:0;background:rgba(20,60,100,0.82);color:#fff;font-weight:700;font-size:14px;touch-action:none';
+  subBtns=document.createElement('div');subBtns.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 88px);z-index:31;display:none;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:6px;max-width:min(520px,56vw)';
+  slbBtn=document.createElement('button');slbBtn.type='button';slbBtn.style.cssText='padding:7px 9px;border-radius:12px;border:0;background:rgba(150,30,30,0.88);color:#fff;font-weight:700;font-size:12px;touch-action:none';slbBtn.addEventListener('pointerdown',e=>{e.preventDefault();slbReq=true;});subBtns.appendChild(slbBtn);
+  {const ab=document.createElement('button');ab.type='button';ab.textContent='🎯 조준 (C)';ab.style.cssText='padding:7px 9px;border-radius:12px;border:0;background:rgba(190,60,30,0.9);color:#fff;font-weight:700;font-size:12px;touch-action:none';ab.addEventListener('pointerdown',e=>{e.preventDefault();aimToggle();});subBtns.appendChild(ab);}
+  [['⬆ 부상 (X)','x'],['⬇ 잠수 (Z)','z']].forEach(([t,key])=>{const bt=document.createElement('button');bt.type='button';bt.textContent=t;bt.style.cssText='padding:7px 9px;border-radius:12px;border:0;background:rgba(20,60,100,0.82);color:#fff;font-weight:700;font-size:12px;touch-action:none';
     bt.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(key);});['pointerup','pointercancel','pointerleave'].forEach(ev=>bt.addEventListener(ev,()=>keys.delete(key)));subBtns.appendChild(bt);});
   document.body.appendChild(subBtns);
 }
@@ -6343,10 +6343,10 @@ function planeShop(){
 function buildPlaneMesh(){const g=new T.Group(),w=new T.Group();w.scale.setScalar(0.72);g.add(w);withPlane(m=>w.add(m));return g;}
 function planeUI(){
   if(PLN.btns)return;
-  const d=document.createElement('div');d.style.cssText='position:fixed;left:max(10px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 370px);z-index:31;display:none;flex-direction:column;gap:6px';
-  [['⬆ 상승 (X)','x'],['⬇ 하강 (Z)','z'],['▲ 가속 (W)','w'],['▼ 감속 (S)','s']].forEach(([t,key])=>{const bt=document.createElement('button');bt.type='button';bt.textContent=t;bt.style.cssText='padding:12px 14px;border-radius:14px;border:0;background:rgba(30,70,120,0.85);color:#fff;font-weight:700;font-size:14px;touch-action:none';
+  const d=document.createElement('div');d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 88px);z-index:31;display:none;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:6px;max-width:min(520px,56vw)';
+  [['⬆ 상승 (X)','x'],['⬇ 하강 (Z)','z'],['▲ 가속 (W)','w'],['▼ 감속 (S)','s']].forEach(([t,key])=>{const bt=document.createElement('button');bt.type='button';bt.textContent=t;bt.style.cssText='padding:7px 9px;border-radius:12px;border:0;background:rgba(30,70,120,0.85);color:#fff;font-weight:700;font-size:12px;touch-action:none';
     bt.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(key);});['pointerup','pointercancel','pointerleave'].forEach(ev=>bt.addEventListener(ev,()=>keys.delete(key)));d.appendChild(bt);});
-  const ex=document.createElement('button');ex.type='button';ex.textContent='🚪 내리기 (E)';ex.style.cssText='padding:12px 14px;border-radius:14px;border:0;background:rgba(90,90,100,0.88);color:#fff;font-weight:700;font-size:14px;touch-action:none';ex.addEventListener('pointerdown',e=>{e.preventDefault();exitPlane(false);});d.appendChild(ex);
+  const ex=document.createElement('button');ex.type='button';ex.textContent='🚪 내리기 (E)';ex.style.cssText='padding:7px 9px;border-radius:12px;border:0;background:rgba(90,90,100,0.88);color:#fff;font-weight:700;font-size:12px;touch-action:none';ex.addEventListener('pointerdown',e=>{e.preventDefault();exitPlane(false);});d.appendChild(ex);
   document.body.appendChild(d);PLN.btns=d;
 }
 function enterPlane(){
@@ -6825,8 +6825,8 @@ function heliEnter(){
   const g=HELI.obj;Object.assign(HELI,{on:true,x:g.position.x,y:g.position.y,z:g.position.z,phi:-g.rotation.y,pit:0,rol:0,vx:0,vy:0,vz:0,yr:0,col:0,eng:true,grounded:true});
   if(!HELI.snd)HELI.snd=heliSnd();
   P.car=HELI;P.emote=null;gunOn=false;updateGunUI();P.vx=P.vz=0;HELI.dist=cam.dist;cam.dist=Math.max(cam.dist,18);me.av.group.visible=false;
-  if(!HELI.btns){const d=HELI.btns=document.createElement('div');d.style.cssText='position:fixed;left:max(10px,env(safe-area-inset-left,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 370px);z-index:31;display:grid;grid-template-columns:1fr 1fr;gap:6px';
-    [['콜렉티브 ▲','x'],['콜렉티브 ▼','z'],['기수 숙임','w'],['기수 들기','s'],['◀ 기울임','a'],['기울임 ▶','d'],['↺ 페달','q'],['페달 ↻','c'],['엔진 (I)','i'],['🪢 로프 (L)','l'],['내리기','']].forEach(([t,k])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.style.cssText='padding:10px;border:0;border-radius:12px;background:rgba(30,70,120,.85);color:#fff;font-weight:700;touch-action:none';
+  if(!HELI.btns){const d=HELI.btns=document.createElement('div');d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 88px);z-index:31;display:grid;grid-template-columns:repeat(4,auto);gap:6px;max-width:min(520px,56vw)';
+    [['콜렉티브 ▲','x'],['콜렉티브 ▼','z'],['기수 숙임','w'],['기수 들기','s'],['◀ 기울임','a'],['기울임 ▶','d'],['↺ 페달','q'],['페달 ↻','c'],['엔진 (I)','i'],['🪢 로프 (L)','l'],['내리기','']].forEach(([t,k])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.style.cssText='padding:7px 9px;border:0;border-radius:12px;background:rgba(30,70,120,.85);color:#fff;font-weight:700;font-size:12px;touch-action:none';
       b.onpointerdown=e=>{e.preventDefault();if(!k)heliExit();else keys.add(k);};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>keys.delete(k);d.appendChild(b);});document.body.appendChild(d);}
   HELI.btns.style.display='grid';toast('X/Space·Z 콜렉티브 · W/S/A/D 사이클릭 · Q/C 페달 · I 엔진 · E 내리기 — 회전수 100% 뒤에 X를 올려 이륙');
 }
