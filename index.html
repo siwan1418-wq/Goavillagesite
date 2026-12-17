@@ -4432,7 +4432,7 @@ function ensureSubUI(){
   {const ab=document.createElement('button');ab.type='button';ab.textContent='🎯 조준 (C)';ab.style.cssText='padding:7px 9px;border-radius:12px;border:0;background:rgba(190,60,30,0.9);color:#fff;font-weight:700;font-size:12px;touch-action:none';ab.addEventListener('pointerdown',e=>{e.preventDefault();aimToggle();});subBtns.appendChild(ab);}
   [['⬆ 부상 (X)','x'],['⬇ 잠수 (Z)','z']].forEach(([t,key])=>{const bt=document.createElement('button');bt.type='button';bt.textContent=t;bt.style.cssText='padding:7px 9px;border-radius:12px;border:0;background:rgba(20,60,100,0.82);color:#fff;font-weight:700;font-size:12px;touch-action:none';
     bt.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(key);});['pointerup','pointercancel','pointerleave'].forEach(ev=>bt.addEventListener(ev,()=>keys.delete(key)));subBtns.appendChild(bt);});
-  document.body.appendChild(subBtns);
+  dragPanel(subBtns);document.body.appendChild(subBtns);
 }
 function enterBoat(){
   if(!BOAT.placed||P.car||mode!=='play'||PV.on)return;
@@ -6347,7 +6347,7 @@ function planeUI(){
   [['⬆ 상승 (X)','x'],['⬇ 하강 (Z)','z'],['▲ 가속 (W)','w'],['▼ 감속 (S)','s']].forEach(([t,key])=>{const bt=document.createElement('button');bt.type='button';bt.textContent=t;bt.style.cssText='padding:7px 9px;border-radius:12px;border:0;background:rgba(30,70,120,0.85);color:#fff;font-weight:700;font-size:12px;touch-action:none';
     bt.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(key);});['pointerup','pointercancel','pointerleave'].forEach(ev=>bt.addEventListener(ev,()=>keys.delete(key)));d.appendChild(bt);});
   const ex=document.createElement('button');ex.type='button';ex.textContent='🚪 내리기 (E)';ex.style.cssText='padding:7px 9px;border-radius:12px;border:0;background:rgba(90,90,100,0.88);color:#fff;font-weight:700;font-size:12px;touch-action:none';ex.addEventListener('pointerdown',e=>{e.preventDefault();exitPlane(false);});d.appendChild(ex);
-  document.body.appendChild(d);PLN.btns=d;
+  dragPanel(d);document.body.appendChild(d);PLN.btns=d;
 }
 function enterPlane(){
   if(mode!=='play'||P.car||PV.on||PLN.on||UG.on||P.work||P.swim||P.ride||(JAIL&&JAIL.in)||!apPlanes[0])return;
@@ -6827,7 +6827,7 @@ function heliEnter(){
   P.car=HELI;P.emote=null;gunOn=false;updateGunUI();P.vx=P.vz=0;HELI.dist=cam.dist;cam.dist=Math.max(cam.dist,18);me.av.group.visible=false;
   if(!HELI.btns){const d=HELI.btns=document.createElement('div');d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 88px);z-index:31;display:grid;grid-template-columns:repeat(4,auto);gap:6px;max-width:min(520px,56vw)';
     [['콜렉티브 ▲','x'],['콜렉티브 ▼','z'],['기수 숙임','w'],['기수 들기','s'],['◀ 기울임','a'],['기울임 ▶','d'],['↺ 페달','q'],['페달 ↻','c'],['엔진 (I)','i'],['🪢 로프 (L)','l'],['내리기','']].forEach(([t,k])=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.style.cssText='padding:7px 9px;border:0;border-radius:12px;background:rgba(30,70,120,.85);color:#fff;font-weight:700;font-size:12px;touch-action:none';
-      b.onpointerdown=e=>{e.preventDefault();if(!k)heliExit();else keys.add(k);};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>keys.delete(k);d.appendChild(b);});document.body.appendChild(d);}
+      b.onpointerdown=e=>{e.preventDefault();if(!k)heliExit();else keys.add(k);};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>keys.delete(k);d.appendChild(b);});dragPanel(d);document.body.appendChild(d);}
   HELI.btns.style.display='grid';toast('X/Space·Z 콜렉티브 · W/S/A/D 사이클릭 · Q/C 페달 · I 엔진 · E 내리기 — 회전수 100% 뒤에 X를 올려 이륙');
 }
 function heliExit(force){
@@ -6903,6 +6903,14 @@ function polEscalate(dt){
 /* ---------- 동승 · 로터 흙먼지 · 아레나 시야 ---------- */
 var RIDE={on:false,peer:null,dist:0},DUST={p:[],t:0,tex:null};
 var ROPE_LEN=16;
+function dragPanel(d){
+  const g=document.createElement('div');g.textContent='⠿ 끌어서 이동';g.style.cssText='grid-column:1/-1;flex:1 0 100%;text-align:center;font:700 11px system-ui;color:#fff;background:rgba(0,0,0,.5);border-radius:10px;padding:5px;touch-action:none;cursor:grab;user-select:none';d.insertBefore(g,d.firstChild);
+  const put=(x,y)=>{d.style.left=Math.max(0,Math.min(innerWidth-70,x))+'px';d.style.top=Math.max(0,Math.min(innerHeight-50,y))+'px';d.style.bottom='auto';d.style.right='auto';d.style.transform='none';};
+  try{const sv=JSON.parse(localStorage.getItem('goa-vpanel')||'null');if(sv&&isFinite(sv.x)&&isFinite(sv.y))put(sv.x,sv.y);}catch(e){}
+  g.onpointerdown=e=>{e.preventDefault();const r=d.getBoundingClientRect(),ox=e.clientX-r.left,oy=e.clientY-r.top;try{g.setPointerCapture(e.pointerId);}catch(x){}
+    g.onpointermove=ev=>put(ev.clientX-ox,ev.clientY-oy);
+    g.onpointerup=g.onpointercancel=()=>{g.onpointermove=null;try{const r2=d.getBoundingClientRect();localStorage.setItem('goa-vpanel',JSON.stringify({x:r2.left,y:r2.top}));}catch(x){}};};
+}
 function ropeUpdate(o,tg,dt){
   let u=o.userData.rope;
   if(!u){if(tg<=0)return;const m=new T.Mesh(new T.CylinderGeometry(0.05,0.05,1,6),new T.MeshBasicMaterial({color:0x2a2218}));const w=new T.Mesh(new T.BoxGeometry(0.5,0.12,0.5),new T.MeshBasicMaterial({color:0xd9a521}));m.add(w);o.add(m);u=o.userData.rope={m,w,e:0};}
