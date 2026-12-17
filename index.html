@@ -486,7 +486,7 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-tap-highlig
         <h1>고아산 빌리지</h1>
         <p class="sub">숲, 바다, 계곡, 고아산이 있는 마을에서 일해서 코인을 벌고, 블록을 사서 내 집을 지어요.</p>
         <label class="l" for="lgId">아이디</label>
-        <input id="lgId" name="username" type="text" autocomplete="username" maxlength="16" placeholder="영문 소문자, 숫자, _ 3~16자" autocapitalize="none" spellcheck="false">
+        <input id="lgId" name="username" type="text" autocomplete="username" maxlength="16" placeholder="영문 소문자, 숫자, _, а(U+0430) 3~16자" autocapitalize="none" spellcheck="false">
         <label class="l" for="lgPw">비밀번호</label>
         <input id="lgPw" name="password" type="password" autocomplete="current-password" maxlength="64" placeholder="4자 이상">
         <p id="lgMsg" role="status">연결을 확인하는 중이에요…</p>
@@ -5671,7 +5671,7 @@ async function doLogin(signup){
   if(!db)return;
   if(!(window.crypto&&crypto.subtle)){lgMsg('이 브라우저에서는 계정 기능을 쓸 수 없어요. 게스트로 시작해 주세요.');return;}
   const id=$('lgId').value.trim().toLowerCase(),pw=$('lgPw').value;
-  if(!/^[a-z0-9_]{3,16}$/.test(id)){lgMsg('아이디는 영문 소문자, 숫자, _ 로 3~16자예요.');return;}
+  if(!/^[a-z0-9_\u0430]{3,16}$/.test(id)){lgMsg('아이디는 영문 소문자, 숫자, _ , а(U+0430) 로 3~16자예요.');return;}
   if(pw.length<4){lgMsg('비밀번호는 4자 이상이에요.');return;}
   lgBusy(true);lgMsg(signup?'계정을 만드는 중이에요…':'로그인하는 중이에요…',true);
   try{
@@ -6636,7 +6636,7 @@ function newCop(x,z,y,tagTxt){
   attachGun(av);av.aim=true;if(av.parts.gun){av.parts.gun.visible=true;gunLook(av,1);}
   return {av,tag:makeTag(tagTxt||'경찰',false),stuck:0,hp:100};
 }
-function polSea(r){for(let i=0;i<14;i++){const a=Math.random()*6.283,x=P.x+Math.cos(a)*r,z=P.z+Math.sin(a)*r;if(hFn(x,z)<-1.2)return [x,z];}return null;}
+function polSea(r){for(let i=0;i<48;i++){const rr=r*(0.5+i/48*1.6),a=Math.random()*6.283,x=P.x+Math.cos(a)*rr,z=P.z+Math.sin(a)*rr;if(hFn(x,z)<-1.2)return [x,z];}return null;}
 function polBoat(){
   const g=new T.Group(),b=(w,h,d,c,x,y,z)=>mesh(new T.BoxGeometry(w,h,d),c,x,y,z,g);
   b(2.4,0.7,6.2,'#f1f3f7',0,0.35,0);b(2.5,0.25,6.3,'#12265e',0,0.15,0);b(1.8,0.9,2,'#1d2b4d',0,1.15,-0.8);b(0.2,0.6,0.2,'#555',0,1.85,-0.8);
@@ -6644,21 +6644,21 @@ function polBoat(){
   g.userData.L=L;return g;
 }
 function polBoatsTick(dt,t){
-  const inSea=hFn(P.x,P.z)<-0.3&&!UG.on&&!(P.car&&P.car!==BOAT);
+  const inSea=(hFn(P.x,P.z)<-0.3||P.car===BOAT)&&!UG.on&&!(P.car&&P.car!==BOAT);
   JAIL.boatT=(JAIL.boatT||0)+(inSea?dt:-dt*0.5);if(JAIL.boatT<0)JAIL.boatT=0;
   const want=inSea?Math.min(3,1+Math.floor(JAIL.boatT/40)+Math.min(1,JAIL.kills||0)):0;
-  if(inSea&&JAIL.boatT>5&&JAIL.boats.length<want){const q=polSea(45);if(q){const o=polBoat();o.position.set(q[0],0.2,q[1]);world.add(o);
+  if(inSea&&JAIL.boatT>2.5&&JAIL.boats.length<want){const q=polSea(45);if(q){const o=polBoat();o.position.set(q[0],0.2,q[1]);world.add(o);
     const c=newCop(q[0],q[1],0.9,'해경');JAIL.boats.push({o,cop:c});toast('🚤 해양경찰 고속정이 출동했어요!');sysLine('🚤 바다에서도 도망칠 수 없어요');}}
   const flash=(Math.floor(t*4)&1);
   for(let i=JAIL.boats.length-1;i>=0;i--){const b=JAIL.boats[i],o=b.o,dx=P.x-o.position.x,dz=P.z-o.position.z,d=Math.hypot(dx,dz);
     o.userData.L[0].material.color.setHex(flash?0xff2020:0x330000);o.userData.L[1].material.color.setHex(flash?0x001033:0x2060ff);
     if(!inSea&&d>20){ /* 육지로 올라가면 해안에 대기 */ }
-    if(d>3.5&&inSea){const sp=(P.car===BOAT?15:11)*dt,s=Math.min(d,sp);let nx=o.position.x+dx/d*s,nz=o.position.z+dz/d*s;
+    if(d>3.5&&inSea){const sp=Math.min(32,Math.max(11,Math.hypot(P.vx,P.vz)*1.25+4))*dt,s=Math.min(d,sp);let nx=o.position.x+dx/d*s,nz=o.position.z+dz/d*s;
       if(hFn(nx,nz)<-0.8){o.position.x=nx;o.position.z=nz;}else{const ax=o.position.x+dx/d*s;if(hFn(ax,o.position.z)<-0.8)o.position.x=ax;const az=o.position.z+dz/d*s;if(hFn(o.position.x,az)<-0.8)o.position.z=az;}}
     o.position.y=(typeof waveY==='function'?waveY(o.position.x,o.position.z,tAcc):0)+0.1;
     if(d>0.1)o.rotation.y=Math.atan2(-dx,-dz)+Math.PI;
     const cg=b.cop.av.group;cg.position.set(o.position.x,o.position.y+0.75,o.position.z);cg.rotation.y=Math.atan2(dx,dz);b.cop.av.state.anim='idle';b.cop.av.state.speed=0;
-    if(d>130){world.remove(o);world.remove(cg);if(b.cop.tag&&b.cop.tag.el)b.cop.tag.el.remove();JAIL.boats.splice(i,1);continue;}
+    if(d>260){world.remove(o);world.remove(cg);if(b.cop.tag&&b.cop.tag.el)b.cop.tag.el.remove();JAIL.boats.splice(i,1);continue;}
     const subDeep=P.car===BOAT&&BOATS[BOAT.k].sub&&BOAT.d>2.5;
     if(inSea&&d<4.2&&!subDeep){jailArrest();return;}
   }
