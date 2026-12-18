@@ -7160,6 +7160,18 @@ function milWing(pts,thick,col,parent,y,mir){
   const g=new T.ExtrudeGeometry(sh,{depth:thick,bevelEnabled:false});g.rotateX(-Math.PI/2);g.translate(0,-thick/2,0);
   const m=new T.Mesh(g,M(col));m.position.y=y;m.castShadow=true;parent.add(m);return m;
 }
+
+/* ---- 실제 GLB 모델 입히기 (실패하면 기존 도형 모델 그대로) ---- */
+const MILGLB={};
+function milGlb(host,hideFrom,file,len,rx,ry,spin){
+  const keep=new Set();(host.userData.flames||[]).forEach(f=>{keep.add(f);f.traverse&&f.traverse(c=>keep.add(c));let p=f.parent;while(p&&p!==host){keep.add(p);p=p.parent;}});
+  const put=src=>{const o=src.clone(true);hideFrom.forEach(par=>par.children.slice().forEach(c=>{let k=false;c.traverse(n=>{if(keep.has(n))k=true;});if(!k&&c!==o)c.visible=false;}));(host.userData.hull||host.userData.tilt||host).add(o);};
+  if(MILGLB[file])return MILGLB[file].then?MILGLB[file].then(put):put(MILGLB[file]);
+  MILGLB[file]=new Promise(res=>{try{new T.GLTFLoader().load(file,r=>{const i=new T.Group(),c=new T.Group(),w=new T.Group(),out=new T.Group();i.add(r.scene);i.rotation.order='YXZ';i.rotation.set(rx,ry,0);
+    const b=new T.Box3().setFromObject(i),z=b.getSize(new T.Vector3()),m=b.getCenter(new T.Vector3());c.position.set(-m.x,-b.min.y,-m.z);c.add(i);w.add(c);w.scale.setScalar(len/Math.max(z.z,0.001));out.add(w);out.rotation.y=spin;
+    MILGLB[file]=out;res(out);},undefined,()=>{MILGLB[file]=null;res(null);});}catch(e){MILGLB[file]=null;res(null);}});
+  MILGLB[file].then(o=>{if(o)put(o);});
+}
 function buildFighter(kind){
   const su=kind==='su27',g=new T.Group(),hull=new T.Group(),wings=new T.Group();g.add(hull,wings);g.userData={hull,wings,flames:[],kind};
   const C={body:su?'#9db0c4':'#8a93a1',dark:su?'#566a82':'#4d5562',wing:su?'#8fa3b9':'#7a8493',nozzle:'#2e3036'};
@@ -7196,6 +7208,7 @@ function buildFighter(kind){
       m.rotation.x=Math.PI/2;m.position.set(s*(su?0.95:0.72),1.0,6.45);m.visible=false;hull.add(m);g.userData.flames.push(m);
     });
   });
+  milGlb(g,[hull,wings],su?'su27.glb':'f15.glb',su?21:19,0,0,Math.PI);
   return g;
 }
 function buildGunship(){
@@ -7213,6 +7226,7 @@ function buildGunship(){
   const m=new T.Group();m.position.set(0.2,2.9,0);tilt.add(m);b(9.6,0.05,0.36,'#1b1d20',0,0,0,m);b(0.36,0.05,9.6,'#1b1d20',0,0,0,m);
   const t=new T.Group();t.position.set(-7.5,2.7,0.25);tilt.add(t);b(0.1,2.3,0.22,'#1b1d20',0,0,0,t);b(0.1,0.22,2.3,'#1b1d20',0,0,0,t);
   root.userData.main=x=>m.rotateY(x);root.userData.tail=x=>t.rotateX(x);
+  milGlb(root,[tilt],'ka52.glb',14,-1.5708,3.1416,Math.PI/2);
   return root;
 }
 function buildTank(){
@@ -7229,6 +7243,7 @@ function buildTank(){
   const muz=new T.Object3D();muz.position.set(0,0,5.2);gun.add(muz);
   [[0.6,0.95,1.2],[-0.7,0.95,-0.9]].forEach(q=>b(0.9,0.05,0.7,dk,q[0],q[1]+0.3,q[2],tur));
   g.userData={tur,gun,muz,hullTop:rf};
+  milGlb(g,[g],'abrams.glb',9,0,0,0);
   return g;
 }
 function milRemoteModel(k){return k==='f15'||k==='su27'?buildFighter(k):k==='mheli'?buildGunship():buildTank();}
@@ -7281,6 +7296,16 @@ function milSetup(){
   for(let x=fx-FW/2;x<=fx+FW/2;x+=6){addCollider(x,Z+fz-FD/2,3.4);addCollider(x,Z+fz+FD/2,3.4);}
   for(let z=fz-FD/2;z<=fz+FD/2;z+=6){addCollider(fx-FW/2,Z+z,3.4);addCollider(fx+FW/2,Z+z,3.4);}
   interacts.push({x:fx,z:Z+fz-FD/2-9,r:6,label:()=>'🏭 산토아 군수 공장 (전투기 · 헬기 · 전차 · 맨패즈)',act:()=>milShop()});
+
+  // 군용 활주로 (섬 동쪽, 남북 방향 176m)
+  {const RX=115,RZ0=-88,RZ1=88,RL=RZ1-RZ0,Zc=-1700,Yr=4,bb=(w,h,d,c,x,y,z)=>mesh(new T.BoxGeometry(w,h,d),c,x,y,Zc+z);
+   bb(22,0.14,RL+10,'#3c3f45',RX,Yr+0.07,0);bb(0.5,0.05,RL,'#f2f2f2',RX-9.5,Yr+0.16,0);bb(0.5,0.05,RL,'#f2f2f2',RX+9.5,Yr+0.16,0);
+   for(let z=RZ0+6;z<RZ1-6;z+=14)bb(0.6,0.05,7,'#f2f2f2',RX,Yr+0.16,z);
+   [RZ0+3,RZ1-3].forEach(z=>{for(let i=-4;i<=4;i++)if(i)bb(0.9,0.05,5,'#f2f2f2',RX+i*2,Yr+0.16,z);});
+   for(let z=RZ0;z<=RZ1;z+=11){mesh(new T.BoxGeometry(0.6,0.5,0.6),'#ffd23f',RX-11.5,Yr+0.3,Zc+z);mesh(new T.BoxGeometry(0.6,0.5,0.6),'#ffd23f',RX+11.5,Yr+0.3,Zc+z);}
+   bb(10,0.13,14,'#4a4d54',RX-20,Yr+0.07,-40);bb(10,0.13,14,'#4a4d54',RX-20,Yr+0.07,-20);bb(8,0.12,40,'#4a4d54',RX-14,Yr+0.07,-30);
+   const sr=new T.Mesh(new T.BoxGeometry(12,1.8,0.3),boardMat('군용 활주로','#1c2b4a','#ffffff'));sr.position.set(RX-20,Yr+5,Zc-52);world.add(sr);
+   mesh(new T.BoxGeometry(0.3,5,0.3),'#ffffff',RX-25,Yr+2.5,Zc-52);mesh(new T.BoxGeometry(0.3,5,0.3),'#ffffff',RX-15,Yr+2.5,Zc-52);}
   // 전차 계류장
   B(16,0.1,12,'#6f7278',104,Y+0.03,62);const sgT=new T.Mesh(new T.BoxGeometry(7,1.2,0.25),boardMat('전차 계류장','#2d3322','#e8f0d0'));sgT.position.set(104,Y+3.4,Z+55);world.add(sgT);
   mesh(new T.BoxGeometry(0.3,3,0.3),'#5a3d26',100.5,Y+1.5,Z+55);mesh(new T.BoxGeometry(0.3,3,0.3),'#5a3d26',107.5,Y+1.5,Z+55);
