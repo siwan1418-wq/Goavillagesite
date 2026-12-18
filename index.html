@@ -6423,7 +6423,7 @@ function buildPlaneMesh(){const g=new T.Group(),w=new T.Group();w.scale.setScala
 function planeUI(){
   if(PLN.btns)return;
   const d=document.createElement('div');d.style.cssText='position:fixed;right:max(14px,env(safe-area-inset-right,0px));bottom:calc(env(safe-area-inset-bottom,0px) + 200px);z-index:31;display:none;flex-direction:column;gap:8px';
-  [['⬆ 상승 (X)','x'],['⬇ 하강 (Z)','z'],['▲ 가속 (W)','w'],['▼ 감속 (S)','s']].forEach(([t,key])=>{const bt=document.createElement('button');bt.type='button';bt.textContent=t;bt.style.cssText='padding:12px 14px;border-radius:14px;border:0;background:rgba(30,70,120,0.85);color:#fff;font-weight:700;font-size:14px;touch-action:none';
+  [['▲ 가속 (↑)','w'],['▼ 감속 (↓)','s']].forEach(([t,key])=>{const bt=document.createElement('button');bt.type='button';bt.textContent=t;bt.style.cssText='padding:12px 14px;border-radius:14px;border:0;background:rgba(30,70,120,0.85);color:#fff;font-weight:700;font-size:14px;touch-action:none';
     bt.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(key);});['pointerup','pointercancel','pointerleave'].forEach(ev=>bt.addEventListener(ev,()=>keys.delete(key)));d.appendChild(bt);});
   const ex=document.createElement('button');ex.type='button';ex.textContent='🚪 내리기 (E)';ex.style.cssText='padding:12px 14px;border-radius:14px;border:0;background:rgba(90,90,100,0.88);color:#fff;font-weight:700;font-size:14px;touch-action:none';ex.addEventListener('pointerdown',e=>{e.preventDefault();exitPlane(false);});d.appendChild(ex);
   document.body.appendChild(d);PLN.btns=d;
@@ -6462,7 +6462,7 @@ function planeStep(dt){
   if(kd('w')||kd('arrowup'))th+=1;if(kd('s')||kd('arrowdown'))th-=1;
   if(kd('a')||kd('arrowleft'))st-=1;if(kd('d')||kd('arrowright'))st+=1;
   if(kd('x'))pi+=1;if(kd('z'))pi-=1;
-  th-=stickVec.y;st+=stickVec.x;th=clamp(th,-1,1);st=clamp(st,-1,1);if(jumpReq)jumpReq=false;
+  pi-=stickVec.y;st+=stickVec.x;th=clamp(th,-1,1);st=clamp(st,-1,1);if(jumpReq)jumpReq=false;
   const MAXS=48,VR=22;
   PLN.th=clamp(PLN.th+th*0.45*dt,0,1);
   const tgt=PLN.th*MAXS;PLN.spd+=(tgt-PLN.spd)*(tgt>PLN.spd?0.5:0.8)*dt;
@@ -6938,7 +6938,7 @@ function droneStep(dt){
 }
 function droneTick(dt){
   if(!DR.btn){const b=DR.btn=document.createElement('button');b.type='button';b.textContent='🎮 드론 (J)';b.style.cssText='position:fixed;left:10px;top:45%;z-index:30;border:0;border-radius:12px;padding:9px 12px;background:rgba(30,70,120,.85);color:#fff;font:700 13px system-ui';b.onclick=()=>{droneToggle();b.blur();};document.body.appendChild(b);}
-  DR.btn.style.display=mode==='play'&&itemN('drone')>0&&!DR.on?'':'none';
+  DR.btn.style.display='none';
   if(!DR.on){DR.bat=Math.min(100,DR.bat+dt*1.5);return;}
   if(mode!=='play'){droneStop();return;}
   const sp=Math.hypot(DR.vx,DR.vz);
