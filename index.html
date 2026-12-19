@@ -486,7 +486,7 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-tap-highlig
         <h1>고아산 빌리지</h1>
         <p class="sub">숲, 바다, 계곡, 고아산이 있는 마을에서 일해서 코인을 벌고, 블록을 사서 내 집을 지어요.</p>
         <label class="l" for="lgId">아이디</label>
-        <input id="lgId" name="username" type="text" autocomplete="username" maxlength="16" placeholder="영문 소문자, 숫자, _, а(U+0430) 3~16자" autocapitalize="none" spellcheck="false">
+        <input id="lgId" name="username" type="text" autocomplete="username" maxlength="16" placeholder="한글, 영문 소문자, 숫자, _ 3~16자" autocapitalize="none" spellcheck="false">
         <label class="l" for="lgPw">비밀번호</label>
         <input id="lgPw" name="password" type="password" autocomplete="current-password" maxlength="64" placeholder="4자 이상">
         <p id="lgMsg" role="status">연결을 확인하는 중이에요…</p>
@@ -2955,6 +2955,7 @@ function poseAvatar(av,dt,t){
       by=Math.sin(tt*1.7)*0.004;hry=Math.sin(tt*0.45+av.phase)*0.28;hrx=Math.sin(tt*0.31+av.phase*2)*0.05;}
   }
   if(av.aim&&(s.anim==='idle'||s.anim==='walk'||s.anim==='run')){taRx=-1.5;taRz=-0.1;teR=0.15;taLx=-1.25;taLz=0.3;teL=0.95;hrx=0.03;}
+  if(av.cuffed===1){taRx=-2.9;taLx=-2.9;taRz=-0.2;taLz=0.2;teR=0.1;teL=0.1;}else if(av.cuffed===2){taRx=0.65;taLx=0.65;taRz=-0.2;taLz=0.2;teR=0.35;teL=0.35;}
   if(p.gun)p.gun.visible=!!av.aim;
   // look at something (a nearby player, a conversation partner)
   if(av.look&&s.anim!=='sleep'&&s.anim!=='fall'){
@@ -3322,10 +3323,12 @@ function nearestInteract(){
 function doInteract(){if(DR.on)return;const it=nearestInteract();if(it&&mode==='play')it.act();}
 function teleport(x,z){
   if(JAIL&&JAIL.in){toast('감옥 안에서는 이동할 수 없어요');return;}
+  if(ARR.on){toast('체포 중에는 이동할 수 없어요');return;}
   if(P.car){if(P.car===BOAT)exitBoat(true);else exitCar(true);}if(UG.on)leaveUG();if(PV.on){PV.on=false;pvHud();gunOn=false;updateGunUI();}
   x=clamp(x,-LIM+4,LIM-2);z=clamp(z,-LIM+2,LIM-2);
   if(x<-122&&hFn(x,z)<-0.8){/* open water: fine */}
   spawnAt(x,z);P.vy=0;cam.tx=P.x;cam.ty=P.y+1.4;cam.tz=P.z;
+  if(JAIL&&JAIL.state==='chased'){JAIL.tpT=10;toast('⚠️ 순간이동! 경찰이 10초 동안 1.7배 빠르게 쫓아와요');}
 }
 
 // ---------- economy, sheets, building, accounts ----------
@@ -5727,8 +5730,8 @@ function finishLogin(id,isNew){
 async function doLogin(signup){
   if(!db)return;
   if(!(window.crypto&&crypto.subtle)){lgMsg('이 브라우저에서는 계정 기능을 쓸 수 없어요. 게스트로 시작해 주세요.');return;}
-  const id=$('lgId').value.trim().toLowerCase(),pw=$('lgPw').value;
-  if(!/^[a-z0-9_\u0430]{3,16}$/.test(id)){lgMsg('아이디는 영문 소문자, 숫자, _ , а(U+0430) 로 3~16자예요.');return;}
+  const id=$('lgId').value.trim().normalize('NFC').toLowerCase(),pw=$('lgPw').value;
+  if(!/^[a-z0-9_\u3131-\u318e\uac00-\ud7a3]{3,16}$/.test(id)){lgMsg('아이디는 한글, 영문 소문자, 숫자, _ 로 3~16자예요.');return;}
   if(pw.length<4){lgMsg('비밀번호는 4자 이상이에요.');return;}
   lgBusy(true);lgMsg(signup?'계정을 만드는 중이에요…':'로그인하는 중이에요…',true);
   try{
@@ -6609,7 +6612,7 @@ function jailDig(){
 }
 
 /* ---------- 경찰 NPC ---------- */
-function polClear(){for(const b of JAIL.boats||[]){world.remove(b.o);if(b.cop){world.remove(b.cop.av.group);if(b.cop.tag&&b.cop.tag.el)b.cop.tag.el.remove();}}JAIL.boats=[];
+function polClear(){try{airClear();}catch(e){}for(const b of JAIL.boats||[]){world.remove(b.o);if(b.cop){world.remove(b.cop.av.group);if(b.cop.tag&&b.cop.tag.el)b.cop.tag.el.remove();}}JAIL.boats=[];
   for(const r of JAIL.rap||[]){world.remove(r.rope);world.remove(r.cop.av.group);if(r.cop.tag&&r.cop.tag.el)r.cop.tag.el.remove();}JAIL.rap=[];JAIL.kills=0;JAIL.raidT=0;JAIL.hits=0;JAIL.fireT=0;JAIL.boatT=0;JAIL.dropT=0;for(const p of JAIL.cops){world.remove(p.av.group);if(p.tag&&p.tag.el)p.tag.el.remove();}JAIL.cops.length=0;
   for(const c of JAIL.cars||[])world.remove(c);for(const h of JAIL.helis||[]){world.remove(h.o);if(h.snd)h.snd.stop();}JAIL.cars=[];JAIL.helis=[];}
 function polSpawn(st){
@@ -6636,7 +6639,7 @@ function polNear(p){
   if(hFn(x,z)<0.2)return;const g=p.av.group;g.position.set(x,groundAt(x,z,P.y+3),z);
 }
 function policeReport(reason,min){
-  if(mode!=='play'||JAIL.state==='chased')return;
+  if(mode!=='play'||JAIL.state==='chased'||JAIL.state==='arrested')return;
   if(JAIL.state==='jailed'){JAIL.end=Math.min(Date.now()+300000,JAIL.end+Math.round((min||2)*20000));jailSave();sysLine('⚖️ 수감 중에도 규칙을 어겨서 형량이 늘었어요');return;}
   JAIL.pendMin=Math.max(1,Math.min(5,Math.round(min||3)));JAIL.why=reason;JAIL.state='chased';JAIL.chaseT=0;JAIL.shotT=9;
   JAIL.st=POL.slice().sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0]||null;
@@ -6652,11 +6655,162 @@ function jailCleanup(){
   if(PV.on){PV.on=false;pvHud();}
   if(gunOn){gunOn=false;updateGunUI();}
 }
+function jailArrestNow(){polClear();jailEnter(false);}
 function jailArrest(){
+  if(ARR.on)return;
   const remain=Math.max(0,JAIL.end-Date.now());
   const ms=Math.min(300000,remain>0?remain+60000:JAIL.pendMin*60000);
-  JAIL.end=Date.now()+ms;polClear();jailEnter(false);
+  JAIL.end=Date.now()+ms;
+  if(mode!=='play'||JAIL.in){jailArrestNow();return;}
+  try{arrStart();}catch(e){console.warn('arrStart',e);ARR.on=false;me.av.cuffed=0;jailArrestNow();}
 }
+/* ---------- 체포 연출: 수갑 · 이송 (도보 / 순찰차 / 헬기) ---------- */
+var ARR={on:false,ph:'',t:0,tier:0,st:null,cops:[],car:null,heli:null,rope:null,cuff:null,riding:false,stuck:0,said:0,L:null,lift:0,alt:0,climb:0,d0:0,px:0,pz:0,y0:0};
+function cuffMesh(){const g=new T.Group(),m=M('#2a2c33'),ml=M('#aeb4bf');[-1,1].forEach(x=>{const c=new T.Mesh(new T.BoxGeometry(0.13,0.07,0.13),m);c.position.set(x*0.17,0,0);g.add(c);});g.add(new T.Mesh(new T.BoxGeometry(0.22,0.03,0.03),ml));g.position.set(0,1.0,-0.24);return g;}
+function arrCuffOn(on){if(on&&!ARR.cuff)ARR.cuff=cuffMesh();if(ARR.cuff){if(on)me.av.group.add(ARR.cuff);else me.av.group.remove(ARR.cuff);}me.av.cuffed=on?2:0;}
+function arrClick(){try{SFX.click();setTimeout(()=>{try{SFX.click();}catch(e){}},140);}catch(e){}}
+function arrStart(){
+  const hd=(g)=>Math.hypot(P.x-g.x,P.z-g.z);
+  const near=JAIL.cops.filter(c=>hd(c.av.group.position)<9&&Math.abs(P.y-c.av.group.position.y)<4).sort((a,b)=>hd(a.av.group.position)-hd(b.av.group.position));
+  let esc=near.slice(0,2);for(const c of esc){const i=JAIL.cops.indexOf(c);if(i>=0)JAIL.cops.splice(i,1);}
+  const t=(JAIL.state==='chased'?JAIL.chaseT:0)+(JAIL.kills||0)*25;
+  polClear();AIRX.chute=false;try{chuteShow(false);}catch(e){}
+  jailCleanup();
+  const st=POL.slice().sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];JAIL.st=st;
+  const ds=Math.hypot(st.fx-P.x,st.fz-P.z),wet=hFn(P.x,P.z)<-0.3||P.swim;
+  if(!esc.length&&ds<35&&!wet){for(let i=0;i<2;i++){const x=st.fx+(i?2.5:-2.5),z=st.fz-0.5;esc.push(newCop(x,z,groundAt(x,z,P.y+3),'경찰'));}}
+  let tier=t<45?0:t<130?1:2;
+  if(ds>150)tier=Math.max(tier,1);
+  if(ds>600||wet||!esc.length||Math.abs(st.y-P.y)>8)tier=2;
+  for(const c of esc){c.av.aim=false;}
+  JAIL.state='arrested';JAIL.cops=[];jailSave();
+  Object.assign(ARR,{on:true,ph:esc.length?'cuff':'heliIn',t:0,tier,st,cops:esc,car:null,heli:null,rope:null,riding:false,stuck:0,said:0,lift:0,climb:0,L:{x:st.fx+9,z:st.fz+1.5}});
+  gunOn=false;updateGunUI();P.emote=null;P.work=null;P.vx=P.vz=P.vy=0;keys.clear();$('mapsheet').hidden=true;try{closeSheet();}catch(e){}
+  me.av.cuffed=1;
+  if(esc.length){toast('🚨 경찰이 체포하러 왔어요!');say(esc[0].tag,'꼼짝 마! 손 들어!');}
+  else{toast('🚁 경찰 헬기가 와서 연행해요');ARR.heliFrom=true;}
+  sysLine('🚨 체포됐어요: '+(JAIL.why||'규칙 위반'));
+}
+function arrFly(o,tx,ty,tz,sp,dt){
+  const dx=tx-o.position.x,dy=ty-o.position.y,dz=tz-o.position.z,d=Math.hypot(dx,dy,dz);
+  if(d>0.01){const s=Math.min(d,Math.min(sp,d*1.2+1.5)*dt);o.position.x+=dx/d*s;o.position.y+=dy/d*s;o.position.z+=dz/d*s;}
+  const h=Math.hypot(dx,dz);if(h>4)o.rotation.y=-Math.atan2(dz,dx);
+  if(o.userData.tilt)o.userData.tilt.rotation.z=-Math.min(0.2,h*0.01);
+  heliSpin(o,dt,1);rotorDust(o.position,1);return d;
+}
+function arrBoard(){ARR.riding=true;me.av.group.visible=false;for(const c of ARR.cops){c.av.group.visible=false;if(c.tag&&c.tag.el)c.tag.el.style.display='none';}}
+function arrUnload(x,z,yref){
+  const A=ARR;A.riding=false;me.av.group.visible=true;
+  P.x=x;P.z=z;P.y=groundAt(x,z,yref+3);P.ry=Math.PI;me.av.state.anim='idle';
+  if(!A.cops.length){for(let i=0;i<2;i++){const cx=x+1.6,cz=z+(i?1.3:-1.3);A.cops.push(newCop(cx,cz,groundAt(cx,cz,yref+3),'경찰'));A.cops[i].av.aim=false;}}
+  A.cops.forEach((c,i)=>{c.av.group.visible=true;const cx=x+1.6,cz=z+(i?1.3:-1.3);c.av.group.position.set(cx,groundAt(cx,cz,yref+3),cz);});
+  A.ph='walk';A.t=0;A.stuck=0;
+}
+function arrTick(dt){
+  const A=ARR,st=A.st,door={x:st.fx,z:st.fz},lead=A.cops[0];A.t+=dt;
+  P.vx=P.vz=P.vy=0;P.emote=null;P.work=null;P.swim=false;
+  const hold=()=>{me.av.group.position.set(P.x,P.y,P.z);me.av.group.rotation.y=P.ry;};
+  const face=(c,x,z)=>{c.av.group.rotation.y=Math.atan2(x-c.av.group.position.x,z-c.av.group.position.z);};
+  switch(A.ph){
+  case 'cuff':{
+    A.cops.forEach((c,i)=>polStep(c,dt,P.x+(i?-1.1:1.1),P.z+0.3,6.5));
+    P.ry=Math.atan2(lead.av.group.position.x-P.x,lead.av.group.position.z-P.z);me.av.state.anim='idle';me.av.state.speed=0;
+    const dd=Math.hypot(lead.av.group.position.x-P.x,lead.av.group.position.z-P.z);
+    if((dd<2.4&&A.t>1.4)||A.t>4){A.cops.forEach(c=>face(c,P.x,P.z));A.ph='click';A.t=0;A.said=0;say(lead.tag,'체포한다!');}
+    break;}
+  case 'click':{
+    A.cops.forEach(c=>face(c,P.x,P.z));
+    if(!A.said&&A.t>0.5){A.said=1;arrClick();arrCuffOn(true);say(lead.tag,'철컥!');toast('🔗 수갑이 채워졌어요');sysLine('🔗 수갑이 채워졌어요 · 경찰서로 이송돼요');}
+    if(A.t>1.8){
+      if(A.tier===0){A.ph='walk';A.stuck=0;A.t=0;}
+      else if(A.tier===1){const q=polAround(30)||[P.x+22,P.z];const c=polCar();c.position.set(q[0],groundAt(q[0],q[1],P.y+3),q[1]);world.add(c);A.car=c;A.ph='carIn';A.t=0;A.stuck=0;toast('🚓 순찰차가 왔어요');}
+      else{A.ph='heliIn';A.t=0;}
+    }
+    break;}
+  case 'walk':{
+    const lg=lead.av.group,d=Math.hypot(door.x-lg.position.x,door.z-lg.position.z),x0=lg.position.x,z0=lg.position.z;
+    polStep(lead,dt,door.x,door.z,3.6);
+    const ang=lg.rotation.y,tx=lg.position.x-Math.sin(ang)*1.5,tz=lg.position.z-Math.cos(ang)*1.5,k=Math.min(1,dt*7);
+    P.x+=(tx-P.x)*k;P.z+=(tz-P.z)*k;P.y=groundAt(P.x,P.z,P.y+2);P.ry=ang;me.av.state.anim='walk';me.av.state.speed=1.2;
+    if(A.cops[1])polStep(A.cops[1],dt,P.x-Math.sin(ang)*1.3+Math.cos(ang)*1.0,P.z-Math.cos(ang)*1.3-Math.sin(ang)*1.0,4.4);
+    const mv=Math.hypot(lg.position.x-x0,lg.position.z-z0);A.stuck=mv<3.6*dt*0.3?A.stuck+dt:0;
+    if(d<1.6||A.stuck>2.5||A.t>50){
+      if(d>=1.6){lg.position.set(door.x,groundAt(door.x,door.z,P.y+3),door.z);P.x=door.x;P.z=door.z-1.6;P.y=groundAt(P.x,P.z,P.y+3);if(A.cops[1])A.cops[1].av.group.position.set(door.x+1.2,groundAt(door.x+1.2,door.z-1.6,P.y+3),door.z-1.6);}
+      A.ph='door';A.t=0;me.av.state.anim='idle';me.av.state.speed=0;
+    }
+    hold();break;}
+  case 'carIn':{
+    const c=A.car,fl=(Math.floor(A.t*4)&1);c.userData.L[0].material.color.setHex(fl?0xff2020:0x330000);c.userData.L[1].material.color.setHex(fl?0x001033:0x2060ff);
+    const x0=c.position.x,z0=c.position.z,dx=P.x-x0,dz=P.z-z0,d=Math.hypot(dx,dz);
+    if(d>3.4){const sp=Math.min(d-3.2,16*dt),nx=x0+dx/d*sp,nz=z0+dz/d*sp;if(hFn(nx,nz)>-0.4){const r=resolveColliders(nx,nz,1.3);c.position.set(r[0],groundAt(r[0],r[1],c.position.y+2),r[1]);c.rotation.y=Math.atan2(dx,dz);}}
+    A.stuck=Math.hypot(c.position.x-x0,c.position.z-z0)<16*dt*0.2?A.stuck+dt:0;
+    if(d<=3.6||A.stuck>1.5||A.t>8){if(d>3.6)c.position.set(P.x+3,groundAt(P.x+3,P.z,P.y+3),P.z);arrBoard();A.ph='carDrive';A.t=0;A.stuck=0;A.d0=Math.hypot(st.fx-c.position.x,st.fz-c.position.z);toast('🚓 순찰차로 경찰서에 가요');}
+    hold();break;}
+  case 'carDrive':{
+    const c=A.car,fl=(Math.floor(A.t*4)&1),pk={x:st.fx+4.5,z:st.fz+2};c.userData.L[0].material.color.setHex(fl?0xff2020:0x330000);c.userData.L[1].material.color.setHex(fl?0x001033:0x2060ff);
+    const x0=c.position.x,z0=c.position.z,dx=pk.x-x0,dz=pk.z-z0,d=Math.hypot(dx,dz),sp=Math.max(15,A.d0/14);
+    if(d>2.2){const s=Math.min(d,sp*dt),nx=x0+dx/d*s,nz=z0+dz/d*s;if(hFn(nx,nz)>-0.4){const r=resolveColliders(nx,nz,1.3);c.position.set(r[0],groundAt(r[0],r[1],c.position.y+2),r[1]);c.rotation.y=Math.atan2(dx,dz);}}
+    A.stuck=Math.hypot(c.position.x-x0,c.position.z-z0)<sp*dt*0.2?A.stuck+dt:0;
+    P.x=c.position.x;P.z=c.position.z;P.y=c.position.y;hold();
+    if(d<=2.4||A.stuck>1.8||A.t>26){if(d>2.4)c.position.set(pk.x,groundAt(pk.x,pk.z,c.position.y+3),pk.z);c.rotation.y=Math.PI;arrUnload(pk.x-2.6,pk.z,c.position.y);}
+    break;}
+  case 'heliIn':{
+    if(!A.heli){const o=heliModel(true),a=Math.random()*6.283;o.position.set(P.x+Math.cos(a)*90,P.y+35,P.z+Math.sin(a)*90);world.add(o);A.heli={o,snd:heliSnd()};if(!A.heliFrom)toast('🚁 경찰 헬기가 연행하러 와요');}
+    const o=A.heli.o,d=arrFly(o,P.x,P.y+9,P.z,36,dt);try{A.heli.snd.set(1,0.6,0.5/(1+o.position.distanceTo(me.av.group.position)/20));}catch(e){}
+    P.ry+=dt*0;hold();
+    if(d<2.5||A.t>16){A.ph='lift';A.t=0;A.px=P.x;A.pz=P.z;A.y0=P.y;A.lift=0;}
+    break;}
+  case 'lift':{
+    const o=A.heli.o;
+    if(!A.rope){A.rope=new T.Mesh(new T.CylinderGeometry(0.03,0.03,1,5),new T.MeshBasicMaterial({color:0x222222}));world.add(A.rope);
+      if(me.av.cuffed!==2){arrCuffOn(true);arrClick();toast('🔗 수갑이 채워졌어요');}toast('🪢 헬기로 끌어올려요');}
+    arrFly(o,A.px,A.y0+9,A.pz,10,dt);
+    A.lift=Math.min(1,A.lift+dt/2.4);const e=A.lift*A.lift*(3-2*A.lift);
+    P.x=A.px;P.z=A.pz;P.y=A.y0+(o.position.y-2.6-A.y0)*e;me.av.state.anim='idle';
+    const len=Math.max(0.1,o.position.y-1.4-P.y-1.8);A.rope.scale.y=len;A.rope.position.set(P.x,P.y+1.8+len/2,P.z);hold();
+    if(A.lift>=1){world.remove(A.rope);A.rope=null;arrBoard();
+      let mh=0;for(let i=0;i<=16;i++){const f=i/16,x=A.px+(A.L.x-A.px)*f,z=A.pz+(A.L.z-A.pz)*f;mh=Math.max(mh,hFn(x,z));}
+      A.alt=Math.max(mh+30,st.y+25,o.position.y);A.climb=0;A.d0=Math.hypot(A.L.x-A.px,A.L.z-A.pz);A.ph='heliFly';A.t=0;}
+    break;}
+  case 'heliFly':{
+    const o=A.heli.o;let d;
+    if(A.climb<2&&o.position.y<A.alt-4){d=arrFly(o,o.position.x,A.alt,o.position.z,14,dt);}
+    else{A.climb=2;d=arrFly(o,A.L.x,A.alt,A.L.z,Math.max(28,A.d0/14),dt);}
+    P.x=o.position.x;P.y=o.position.y-1;P.z=o.position.z;hold();
+    try{A.heli.snd.set(1,0.6,0.45);}catch(e){}
+    const hh=Math.hypot(A.L.x-o.position.x,A.L.z-o.position.z);
+    if((A.climb===2&&hh<6)||A.t>45){if(hh>=6)o.position.set(A.L.x,A.alt,A.L.z);A.ph='land';A.t=0;toast('🚁 경찰서 옆에 착륙해요');}
+    break;}
+  case 'land':{
+    const o=A.heli.o,gy=groundAt(A.L.x,A.L.z,o.position.y+3);
+    arrFly(o,A.L.x,gy+0.4,A.L.z,8,dt);P.x=o.position.x;P.y=o.position.y;P.z=o.position.z;hold();
+    try{A.heli.snd.set(1,0.6,0.5);}catch(e){}
+    if(o.position.y<=gy+0.9||A.t>14){o.position.y=gy+0.3;A.ph='unload';A.t=0;}
+    break;}
+  case 'unload':{
+    const o=A.heli.o;heliSpin(o,dt,1);hold();
+    if(A.t>0.8){arrUnload(A.L.x-4,A.L.z+0.8,o.position.y);}
+    break;}
+  case 'door':{
+    if(A.heli)heliSpin(A.heli.o,dt,0.6);
+    A.cops.forEach(c=>face(c,door.x,door.z));hold();
+    if(A.t===dt)toast('🚔 경찰서에 도착! 지하 감옥으로 이송돼요');
+    if(A.t>1.1)arrEnd();
+    break;}
+  }
+}
+function arrClean(){
+  const A=ARR;
+  for(const c of A.cops){world.remove(c.av.group);if(c.tag&&c.tag.el)c.tag.el.remove();}
+  if(A.car)world.remove(A.car);
+  if(A.heli){world.remove(A.heli.o);try{if(A.heli.snd)A.heli.snd.stop();}catch(e){}}
+  if(A.rope)world.remove(A.rope);
+  arrCuffOn(false);me.av.group.visible=true;
+  A.on=false;A.cops=[];A.car=null;A.heli=null;A.rope=null;A.riding=false;A.heliFrom=false;
+}
+function arrEnd(){arrClean();jailEnter(false);}
+function arrAbort(){arrClean();JAIL.state='free';}
+
 function jailEnter(restored){
   jailCleanup();
   JAIL.in=true;JAIL.state='jailed';
@@ -6672,15 +6826,15 @@ function jailEscape(){
   JAIL.in=false;JAIL.state='escaped';JAIL.loit=0;JAIL.end=Math.min(JAIL.end,Date.now()+180000);jailSave();
   const st=JAIL.st||POL[0];
   if(st)teleportExact(st.bx,st.bz);
-  JAIL.checkT=Date.now()+25000+Math.random()*25000;
-  toast('🕳️ 탈옥 성공! 3분만 버티면 풀려나요 · 경찰서 근처에 5초 이상 있으면 잡혀요');sysLine('🕳️ 탈옥했어요! 경찰서에서 멀리 떨어져 3분을 버티면 자유예요 (경찰서 앞 5초 이상 머물면 체포)');
+  JAIL.checkT=Date.now()+10000+Math.random()*6000;
+  toast('🕳️ 탈옥 성공! 곧 간수가 알아채고 경찰이 쫓아와요');sysLine('🕳️ 탈옥했어요! 잠시 뒤 간수가 알아채면 경찰이 추격해요 (경찰서 앞 5초 이상 머물면 바로 체포)');
 }
 function jailRelease(){
   JAIL.in=false;JAIL.state='free';JAIL.end=0;JAIL.why='';jailSave();polClear();
   const st=JAIL.st||POL[0];if(st)teleportExact(st.fx,st.fz);
   toast('✅ 형기를 마치고 풀려났어요');sysLine('✅ 석방! 이제 규칙을 지켜 주세요');
 }
-function copAll(){const a=JAIL.cops.slice();for(const b of JAIL.boats||[])if(b.cop)a.push(b.cop);for(const r of JAIL.rap||[])a.push(r.cop);return a;}
+function copAll(){const a=JAIL.cops.slice();for(const b of JAIL.boats||[])if(b.cop)a.push(b.cop);for(const r of JAIL.rap||[])a.push(r.cop);if(ARR.on&&!ARR.riding)for(const c of ARR.cops)a.push(c);return a;}
 function copHit(c,d){
   if(c.dead)return;c.hp-=d;JAIL.hostile=true;
   if(c.hp>0)return;
@@ -6706,22 +6860,22 @@ function polBoat(){
 }
 function polBoatsTick(dt,t){
   const inSea=(hFn(P.x,P.z)<-0.3||P.car===BOAT)&&!UG.on&&!(P.car&&P.car!==BOAT);
-  JAIL.boatT=(JAIL.boatT||0)+(inSea?dt:-dt*0.5);if(JAIL.boatT<0)JAIL.boatT=0;
-  const want=inSea?Math.min(3,1+Math.floor(JAIL.boatT/40)+Math.min(1,JAIL.kills||0)):0;
-  if(inSea&&JAIL.boatT>2.5&&JAIL.boats.length<want){const q=polSea(45);if(q){const o=polBoat();o.position.set(q[0],0.2,q[1]);world.add(o);
+  JAIL.boatT=(JAIL.boatT||0)+(inSea?dt:-dt*0.5);if(JAIL.boatT<0)JAIL.boatT=0;JAIL.boatCD=Math.max(0,(JAIL.boatCD||0)-dt);
+  const want=inSea?Math.min(2,1+Math.floor(JAIL.boatT/70)+Math.min(1,JAIL.kills||0)):0;
+  if(inSea&&JAIL.boatT>6&&JAIL.boatCD<=0&&JAIL.boats.length<want){const q=polSea(80);if(q){const o=polBoat();o.position.set(q[0],0.2,q[1]);world.add(o);
     const c=newCop(q[0],q[1],0.9,'해경');JAIL.boats.push({o,cop:c});toast('🚤 해양경찰 고속정이 출동했어요!');sysLine('🚤 바다에서도 도망칠 수 없어요');}}
   const flash=(Math.floor(t*4)&1);
   for(let i=JAIL.boats.length-1;i>=0;i--){const b=JAIL.boats[i],o=b.o,dx=P.x-o.position.x,dz=P.z-o.position.z,d=Math.hypot(dx,dz);
     o.userData.L[0].material.color.setHex(flash?0xff2020:0x330000);o.userData.L[1].material.color.setHex(flash?0x001033:0x2060ff);
     if(!inSea&&d>20){ /* 육지로 올라가면 해안에 대기 */ }
-    if(d>3.5&&inSea){const sp=Math.min(32,Math.max(11,Math.hypot(P.vx,P.vz)*1.25+4))*dt,s=Math.min(d,sp);let nx=o.position.x+dx/d*s,nz=o.position.z+dz/d*s;
+    if(d>3.0&&inSea){const ps=P.car===BOAT?Math.hypot(BOAT.vx,BOAT.vz):Math.hypot(P.vx,P.vz),sp=Math.min(15,Math.max(4.5,ps*0.8+1))*dt,s=Math.min(d,sp);let nx=o.position.x+dx/d*s,nz=o.position.z+dz/d*s;
       if(hFn(nx,nz)<-0.8){o.position.x=nx;o.position.z=nz;}else{const ax=o.position.x+dx/d*s;if(hFn(ax,o.position.z)<-0.8)o.position.x=ax;const az=o.position.z+dz/d*s;if(hFn(o.position.x,az)<-0.8)o.position.z=az;}}
     o.position.y=(typeof waveY==='function'?waveY(o.position.x,o.position.z,tAcc):0)+0.1;
     if(d>0.1)o.rotation.y=Math.atan2(-dx,-dz)+Math.PI;
     const cg=b.cop.av.group;cg.position.set(o.position.x,o.position.y+0.75,o.position.z);cg.rotation.y=Math.atan2(dx,dz);b.cop.av.state.anim='idle';b.cop.av.state.speed=0;
-    if(d>260){world.remove(o);world.remove(cg);if(b.cop.tag&&b.cop.tag.el)b.cop.tag.el.remove();JAIL.boats.splice(i,1);continue;}
+    if(d>150){world.remove(o);world.remove(cg);if(b.cop.tag&&b.cop.tag.el)b.cop.tag.el.remove();JAIL.boats.splice(i,1);JAIL.boatCD=15;toast('🚤 해양경찰을 따돌렸어요!');continue;}
     const subDeep=P.car===BOAT&&BOATS[BOAT.k].sub&&BOAT.d>2.5;
-    if(inSea&&d<4.2&&!subDeep){jailArrest();return;}
+    if(inSea&&d<3.0&&!subDeep){jailArrest();return;}
   }
 }
 function polRappel(dt,t){
@@ -6784,21 +6938,112 @@ function polFire(p){
   toast('🔫 경찰이 경고사격을 했어요! 멈추세요');
 }
 
+
+/* ---------- 공중 추격: 경찰 비행기 · 조준 사격 · 피격 · 탈출 · 낙하산 ---------- */
+var AIRX={hit:false,t:0,planes:[],btn:null,chute:false,ct:0,cv:null,warn:false,smk:0};
+function airActive(){return (HELI.on&&!HELI.grounded)||(PLN.on&&!PLN.grounded);}
+function polPlaneModel(){
+  const g=new T.Group(),b=(w,h,d,c,x,y,z)=>mesh(new T.BoxGeometry(w,h,d),c,x,y,z,g);
+  b(1.3,1.2,7,'#f4f5f8',0,0,0);b(1.32,0.35,7.02,'#12265e',0,-0.15,0);b(11,0.2,1.8,'#f4f5f8',0,0,0.6);b(4,0.18,1.2,'#f4f5f8',0,0.1,-3.0);b(0.2,1.8,1.3,'#12265e',0,1,-3.0);
+  const L=[-0.4,0.4].map(x=>{const m=new T.Mesh(new T.BoxGeometry(0.5,0.25,0.4),new T.MeshBasicMaterial({color:0x330000}));m.position.set(x,0.75,0.5);g.add(m);return m;});
+  g.userData.L=L;g.scale.setScalar(1.1);return g;
+}
+function airBtn(show,txt){
+  if(!AIRX.btn){const b=document.createElement('button');b.type='button';
+    b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 170px);z-index:60;display:none;padding:14px 22px;border:3px solid #fff;border-radius:18px;background:#d62828;color:#fff;font:800 19px system-ui;box-shadow:0 0 22px rgba(255,60,40,.8);touch-action:none';
+    b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();airEject();});document.body.appendChild(b);AIRX.btn=b;}
+  AIRX.btn.style.display=show?'block':'none';if(txt!==undefined)AIRX.btn.textContent=txt;
+}
+function airClear(){for(const u of AIRX.planes){world.remove(u.o);}AIRX.planes=[];AIRX.hit=false;AIRX.warn=false;airBtn(false);}
+function airShoot(pos,u){
+  const g=pos,d=Math.hypot(P.x-g.x,P.z-g.z),hitP=(AIRX.chute?0:(u.pl?0.42:0.34));
+  const hit=Math.random()<hitP,off=hit?0:(Math.random()<0.5?-1:1)*(2+Math.random()*3);
+  remoteShot([g.x,g.y-0.5,g.z,P.x+off,P.y+1,P.z+off*0.6],1);
+  if(hit&&!AIRX.chute){if(!AIRX.hit)airOnHit();else AIRX.t-=2;}
+}
+function airOnHit(){
+  AIRX.hit=true;AIRX.t=10;SHAKE=Math.max(SHAKE,1.3);try{boomSnd();}catch(e){}
+  burst(P.x,P.y+0.5,P.z,['#ff7a1a','#ffd27a','#555555'],18,5);
+  toast('💥 피격! 기체가 불타요 — 🪂 탈출하기를 누르세요!');sysLine('💥 경찰의 사격에 맞았어요! 10초 안에 탈출하지 않으면 격추돼요');
+  airBtn(true,'🪂 탈출하기 (10)');
+}
+function airTick(dt){
+  const inAir=airActive();
+  // 경찰 비행기
+  if(inAir&&JAIL.chaseT>5&&AIRX.planes.length<2&&!AIRX.chute){
+    const a=Math.random()*6.283,o=polPlaneModel();o.position.set(P.x+Math.cos(a)*130,Math.max(P.y+10,20),P.z+Math.sin(a)*130);world.add(o);
+    AIRX.planes.push({o,fire:2+Math.random()*2,pl:true,last:o.position.clone()});toast('✈️ 경찰 비행기가 따라붙었어요!');
+  }
+  const flash=(Math.floor(JAIL.chaseT*4)&1),m=1-Math.exp(-1.1*dt);
+  AIRX.planes.forEach((u,i)=>{
+    const o=u.o,a=JAIL.chaseT*0.45+i*Math.PI,tx=P.x+Math.cos(a)*38,tz=P.z+Math.sin(a)*38,ty=Math.max(P.y+4+i*5,12);
+    const px=o.position.x,pz=o.position.z;
+    let dx=tx-px,dz=tz-pz,dy=ty-o.position.y,dd=Math.hypot(dx,dz,dy)||1;const st=Math.min(dd,70*dt,Math.max(6*dt,dd*m));
+    o.position.x+=dx/dd*st;o.position.z+=dz/dd*st;o.position.y+=dy/dd*st;
+    const vx=o.position.x-px,vz=o.position.z-pz;if(Math.abs(vx)+Math.abs(vz)>0.001)o.rotation.y=Math.atan2(vx,vz);
+    if(o.userData.L){o.userData.L[0].material.color.setHex(flash?0xff2020:0x330000);o.userData.L[1].material.color.setHex(flash?0x001033:0x2060ff);}
+  });
+  // 조준 · 사격 (경찰 헬기 + 경찰 비행기)
+  if(inAir||AIRX.chute){
+    const units=[];for(const h of JAIL.helis)units.push({pos:h.o.position,u:h});for(const u of AIRX.planes)units.push({pos:u.o.position,u});
+    let near=false;
+    for(const q of units){const d=Math.hypot(P.x-q.pos.x,P.z-q.pos.z,P.y-q.pos.y);if(d<120)near=true;
+      q.u.fire=(q.u.fire===undefined?2+Math.random()*2:q.u.fire)-dt;
+      if(q.u.fire<=0&&d<120){q.u.fire=1.3+Math.random()*1.5;airShoot(q.pos,q.u);}}
+    if(near&&inAir&&!AIRX.warn){AIRX.warn=true;toast('🎯 경찰 항공기가 나를 조준하고 있어요!');sysLine('🎯 공중에서도 경찰이 조준해요. 맞으면 탈출해야 해요');}
+    if(!near)AIRX.warn=false;
+  }
+  // 피격 상태: 연기 · 카운트다운 · 격추
+  if(AIRX.hit){
+    if(!inAir){AIRX.hit=false;airBtn(false);}
+    else{AIRX.t-=dt;AIRX.smk-=dt;if(AIRX.smk<=0){AIRX.smk=0.12;burst(P.x,P.y+0.6,P.z,['#222222','#ff7a1a','#777777'],3,2);}
+      if(AIRX.btn)AIRX.btn.textContent='🪂 탈출하기 ('+Math.max(0,Math.ceil(AIRX.t))+')';
+      if(AIRX.t<=0){
+        AIRX.hit=false;airBtn(false);burst(P.x,P.y+0.5,P.z,['#ff7a1a','#ffd27a','#555555','#ffffff'],40,9);try{boomSnd();}catch(e){}
+        JAIL.why=(JAIL.why||'')+' · 격추';toast('💥 격추당했어요! 체포됐어요');jailArrest();return;}}
+  }
+}
+function airEject(){
+  if(!AIRX.hit||!(HELI.on||PLN.on))return;
+  const x=P.x,y=P.y,z=P.z,pl=PLN.on;
+  AIRX.hit=false;airBtn(false);
+  burst(x,y+1,z,['#ff7a1a','#ffd27a','#555555','#ffffff'],36,9);try{boomSnd();}catch(e){}
+  if(pl)exitPlane(true);else heliExit(true);
+  P.x=x;P.z=z;P.y=y+2;P.vx=P.vz=0;P.vy=17;P.grounded=false;P.swim=false;P.emote=null;P.seatY=0;P.work=null;
+  me.av.group.visible=true;AIRX.chute=true;AIRX.ct=0;chuteShow(true);SHAKE=Math.max(SHAKE,1);
+  toast('🪂 탈출! 위로 튕겨 올랐어요 — 곧 낙하산이 펴져요');sysLine('🪂 탈출 성공! 기체는 폭발했고 낙하산으로 내려가요. 경찰은 계속 쫓아와요');
+}
+function chuteShow(on){
+  if(on&&!AIRX.cv){const g=new T.Group(),top=new T.Mesh(new T.SphereGeometry(2.6,18,9,0,6.283,0,1.4),new T.MeshLambertMaterial({color:0xff5a3c,side:T.DoubleSide}));top.position.y=3.8;g.add(top);
+    const lm=new T.LineBasicMaterial({color:0x222222});[[-1,0],[1,0],[0,-1],[0,1]].forEach(q=>{const gm=new T.BufferGeometry().setFromPoints([new T.Vector3(0,1.6,0),new T.Vector3(q[0]*2.4,3.9,q[1]*2.4)]);g.add(new T.Line(gm,lm));});AIRX.cv=g;}
+  if(AIRX.cv){if(on)me.av.group.add(AIRX.cv);else me.av.group.remove(AIRX.cv);}
+}
+function chuteTick(dt){
+  if(!AIRX.chute)return;
+  AIRX.ct+=dt;
+  if(AIRX.ct>0.5&&(P.grounded||P.swim)){AIRX.chute=false;chuteShow(false);toast('🪂 무사히 착지했어요! 경찰을 피해 달아나요');return;}
+  if(AIRX.ct>1.0){if(AIRX.cv)AIRX.cv.visible=true;if(P.vy<-3.4)P.vy=-3.4;}
+  else if(AIRX.cv)AIRX.cv.visible=false;
+}
+
 /* ---------- 매 프레임 ---------- */
 function polBanner(){
   let t='';const now=Date.now();
   if(JAIL.state==='jailed'||JAIL.state==='escaped'){const r=Math.max(0,JAIL.end-now),m=Math.floor(r/60000),s=Math.floor(r%60000/1000);
     t=(JAIL.state==='jailed'?'🔒 수감 중 ':'🕳️ 도주 중 · 자유까지 ')+m+':'+String(s).padStart(2,'0');}
+  else if(JAIL.state==='arrested')t='🔗 체포됐어요 · 경찰서로 이송 중';
   else if(JAIL.state==='chased')t='🚨 '+JAIL.why+' · 경찰 '+JAIL.cops.length+' · 순찰차 '+JAIL.cars.length+' · 헬기 '+JAIL.helis.length+(JAIL.boats&&JAIL.boats.length?' · 고속정 '+JAIL.boats.length:'');
   if(!JAIL.bar){const d=document.createElement('div');d.style.cssText='position:absolute;top:calc(env(safe-area-inset-top,0px) + 8px);left:50%;transform:translateX(-50%);z-index:40;padding:6px 14px;border-radius:14px;background:rgba(20,26,50,.85);color:#fff;font:600 13px/1.3 system-ui;display:none;pointer-events:none;white-space:nowrap';stage.appendChild(d);JAIL.bar=d;}
   if(t!==JAIL.barTxt){JAIL.barTxt=t;JAIL.bar.textContent=t;JAIL.bar.style.display=t?'':'none';}
 }
 function policeTick(dt){
+  try{chuteTick(dt);}catch(e){}
   heliTick(dt);droneTick(dt);isleGuide();
   const now=Date.now();
   JAIL.blink+=dt;if(JAIL.blink>0.4){JAIL.blink=0;JAIL.bt^=1;JAIL.lights.forEach(l=>{l[0].color.setHex(JAIL.bt?0xff3b3b:0x330808);l[1].color.setHex(JAIL.bt?0x081833:0x3b6bff);});}
   if(JAIL.guard)guardPatrol(dt);
-  if(mode!=='play'){polBanner();return;}
+  if(mode!=='play'){if(ARR.on)arrAbort();polBanner();return;}
+  if(ARR.on){try{arrTick(dt);}catch(e){console.warn('arr',e);try{arrEnd();}catch(x){}}polBanner();return;}
   const key=jkey();
   if(JAIL.key!==key){JAIL.key=key;JAIL.rdy=now+1500;JAIL.loaded=false;}
   if(!JAIL.loaded&&now>=JAIL.rdy){JAIL.loaded=true;let e=0;try{e=+localStorage.getItem(key)||0;}catch(x){}e=Math.min(Math.max(e,JAIL.srv||0),now+300000);
@@ -6809,7 +7054,7 @@ function policeTick(dt){
     if(JAIL.loit>=5){JAIL.loit=0;toast('🚔 경찰서 앞에서 붙잡혔어요!');jailArrest();return;}}
   if(JAIL.state==='jailed'||JAIL.state==='escaped'){
     if(now>=JAIL.end){if(JAIL.state==='jailed')jailRelease();else{JAIL.state='free';JAIL.end=0;jailSave();toast('형량 시간이 지나 자유의 몸이 됐어요');}}
-    else if(now>=JAIL.checkT&&JAIL.state==='jailed'){
+    else if(now>=JAIL.checkT){
       JAIL.checks++;JAIL.checkT=now+35000+Math.random()*35000;
       if(JAIL.state==='jailed'){
         if(JAIL.guard)say(JAIL.guard.tag,P.work?'거기서 뭐 하는 거야!':'점호! 이상 없군.');
@@ -6818,16 +7063,18 @@ function policeTick(dt){
     }
   }
   if(JAIL.state==='chased'){
-    JAIL.chaseT+=dt;const boost=JAIL.chaseT>120?1.35:1,sp=(P.car?7.2:5.6)*boost;let best=1e9;
+    JAIL.chaseT+=dt;JAIL.tpT=Math.max(0,(JAIL.tpT||0)-dt);const boost=(JAIL.chaseT>120?1.35:1)*(JAIL.tpT>0?1.7:1),sp=(P.car?7.2:5.6)*boost;let best=1e9;
     for(const p of JAIL.cops){
       const g=p.av.group,d=UG.on?0.1:polStep(p,dt,P.x,P.z,sp);
       if(UG.on){p.av.state.anim='idle';p.av.state.speed=0;}
       const dd=Math.hypot(P.x-g.position.x,P.z-g.position.z);if(dd<best&&Math.abs(P.y-g.position.y)<4)best=dd;
-      if(dd>70&&!UG.on)polNear(p);
     }
+    {let dm=1e9;const dz=(x,z)=>{const q=Math.hypot(P.x-x,P.z-z);if(q<dm)dm=q;};for(const c of copAll())dz(c.av.group.position.x,c.av.group.position.z);for(const c of JAIL.cars)dz(c.position.x,c.position.z);for(const h of JAIL.helis)dz(h.o.position.x,h.o.position.z);for(const b of JAIL.boats||[])dz(b.o.position.x,b.o.position.z);for(const u of AIRX.planes)dz(u.o.position.x,u.o.position.z);
+      JAIL.lostT=dm>130?(JAIL.lostT||0)+dt:0;
+      if(JAIL.lostT>60){JAIL.lostT=0;polClear();JAIL.state='free';toast('🏃 경찰을 따돌렸어요! 추격이 끝났어요');sysLine('🏃 경찰이 놓쳤어요. 이제 규칙을 지켜요');polBanner();return;}}
     JAIL.shotT-=dt;if(UG.on)polRaid(dt);else JAIL.raidT=0;
     if(JAIL.chaseT>20&&best>11&&JAIL.shotT<=0&&!UG.on){JAIL.shotT=8+Math.random()*5;polFire(JAIL.cops[Math.floor(Math.random()*JAIL.cops.length)]);}
-    const rammed=polEscalate(dt);polRappel(dt,JAIL.chaseT);polBoatsTick(dt,JAIL.chaseT);polFightBack(dt);if(JAIL.state!=='chased')return;
+    const rammed=polEscalate(dt);try{airTick(dt);}catch(e){console.warn('airTick',e);}polRappel(dt,JAIL.chaseT);polBoatsTick(dt,JAIL.chaseT);polFightBack(dt);if(JAIL.state!=='chased')return;
     if(!UG.on&&(best<2.0||(rammed&&!HELI.on&&!PLN.on))){jailArrest();}
   }
   polBanner();
@@ -6948,17 +7195,16 @@ function polCar(){
 function polAround(r){for(let i=0;i<8;i++){const a=Math.random()*6.283,x=P.x+Math.cos(a)*r,z=P.z+Math.sin(a)*r;if(hFn(x,z)>0.3)return [x,z];}return null;}
 function polEscalate(dt){
   const t=JAIL.chaseT+(JAIL.kills||0)*25;
-  const nCop=Math.min(15,3+2*Math.floor(t/30)),nCar=t<45?0:Math.min(4,1+Math.floor((t-45)/45)),nHeli=t<90?0:t<210?1:2;
-  if(JAIL.cops.length<nCop){const q=polAround(24);if(q){const av=buildAvatar(cleanLook(POL_LOOKS[JAIL.cops.length%3]));world.add(av.group);av.group.position.set(q[0],groundAt(q[0],q[1],P.y+3),q[1]);attachGun(av);av.aim=true;if(av.parts.gun){av.parts.gun.visible=true;gunLook(av,1);}JAIL.cops.push({av,tag:makeTag('경찰',false),stuck:0,hp:100});}}
-  if(JAIL.cars.length<nCar){const q=polAround(40);if(q){const c=polCar();c.position.set(q[0],groundAt(q[0],q[1],P.y+3),q[1]);world.add(c);JAIL.cars.push(c);toast('🚓 순찰차가 증원됐어요!');}}
+  const nCop=Math.min(15,3+2*Math.floor(t/30)),nCar=t<45?0:Math.min(4,1+Math.floor((t-45)/45)),nHeli=t<90?0:t<210?1:2;if(airActive())nHeli=Math.max(nHeli,2);
+  if(JAIL.cops.length<nCop){const q=polAround(55);if(q){const av=buildAvatar(cleanLook(POL_LOOKS[JAIL.cops.length%3]));world.add(av.group);av.group.position.set(q[0],groundAt(q[0],q[1],P.y+3),q[1]);attachGun(av);av.aim=true;if(av.parts.gun){av.parts.gun.visible=true;gunLook(av,1);}JAIL.cops.push({av,tag:makeTag('경찰',false),stuck:0,hp:100});}}
+  if(JAIL.cars.length<nCar){const q=polAround(75);if(q){const c=polCar();c.position.set(q[0],groundAt(q[0],q[1],P.y+3),q[1]);world.add(c);JAIL.cars.push(c);toast('🚓 순찰차가 증원됐어요!');}}
   if(JAIL.helis.length<nHeli){const o=heliModel(true);o.position.set(P.x+70,P.y+30,P.z+70);
     const L=new T.Mesh(new T.SphereGeometry(0.25,8,6),new T.MeshBasicMaterial({color:0xff0000}));L.position.set(0,0.3,0);o.add(L);o.userData.L=L;
     world.add(o);JAIL.helis.push({o,snd:heliSnd()});toast('🚁 경찰 헬기가 나타났어요!');}
   const flash=(Math.floor(t*4)&1);
   for(const c of JAIL.cars){const dx=P.x-c.position.x,dz=P.z-c.position.z,d=Math.hypot(dx,dz);
     c.userData.L[0].material.color.setHex(flash?0xff2020:0x330000);c.userData.L[1].material.color.setHex(flash?0x001033:0x2060ff);
-    if(d>90){const q=polAround(40);if(q)c.position.set(q[0],groundAt(q[0],q[1],P.y+3),q[1]);continue;}
-    if(!UG.on&&d>2.2){const s=Math.min(d,(P.car?14:9)*dt);let nx=c.position.x+dx/d*s,nz=c.position.z+dz/d*s;if(hFn(nx,nz)>-0.4){const r=resolveColliders(nx,nz,1.3);c.position.set(r[0],groundAt(r[0],r[1],c.position.y+2),r[1]);c.rotation.y=Math.atan2(dx,dz);}}}
+    if(!UG.on&&d>2.2){const s=Math.min(d,(P.car?14:9)*(JAIL.tpT>0?1.7:1)*dt);let nx=c.position.x+dx/d*s,nz=c.position.z+dz/d*s;if(hFn(nx,nz)>-0.4){const r=resolveColliders(nx,nz,1.3);c.position.set(r[0],groundAt(r[0],r[1],c.position.y+2),r[1]);c.rotation.y=Math.atan2(dx,dz);}}}
   JAIL.helis.forEach((h,i)=>{const o=h.o,a=t*0.25+i*Math.PI,tx=P.x+Math.cos(a)*16,tz=P.z+Math.sin(a)*16,ty=Math.max(P.y,hFn(tx,tz),0)+14+i*4,m=1-Math.exp(-0.7*dt);
     o.position.x+=(tx-o.position.x)*m;o.position.y+=(ty-o.position.y)*m;o.position.z+=(tz-o.position.z)*m;
     o.rotation.y=-Math.atan2(P.z-o.position.z,P.x-o.position.x);o.userData.tilt.rotation.z=-0.12;heliSpin(o,dt,1);rotorDust(o.position,1);
