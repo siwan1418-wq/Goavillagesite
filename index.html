@@ -8657,6 +8657,52 @@ function addStarIsle(){
   // 가로등 전구 (한꺼번에)
   lamps.forEach(([x,z,y0])=>{const y=(y0!=null?y0:hFn(x,z))+2.7;const lm=new T.MeshBasicMaterial({color:0xc9b98a}),gm=new T.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});lampReg(lm,gm);
     const bulb=new T.Mesh(new T.SphereGeometry(0.17,10,8),lm);bulb.position.set(x,y,z);world.add(bulb);const gl=new T.Mesh(new T.SphereGeometry(0.6,10,8),gm);gl.position.copy(bulb.position);world.add(gl);});
+  // ---- 카페 주변 채우기: 분수 광장 · 벤치 · 노점 · 모닥불 · 연못 · 화단 · 손님 NPC ----
+  {const dc=mkBatchT(),ok=(x,z,m)=>hFn(x,z)>(m||1.5)&&!(x>startX-4&&Math.abs(z-cz)<5);
+    // 분수 광장 (카페 앞 북동쪽)
+    {const fx=cx+17,fz=cz-13;if(ok(fx,fz)){const h=hFn(fx,fz);dc.cyl(4.2,0.25,'#cfc7b8',fx,h+0.12,fz);dc.cyl(2.2,0.7,'#b9b1a1',fx,h+0.5,fz);dc.cyl(1.9,0.1,'#6ec5e8',fx,h+0.86,fz);dc.cyl(0.35,1.8,'#b9b1a1',fx,h+1.1,fz);dc.cyl(1.0,0.12,'#b9b1a1',fx,h+1.9,fz);dc.sph(0.35,'#8fdcf5',fx,h+2.1,fz);addCollider(fx,fz,2.3);
+      interacts.push({x:fx,z:fz,r:4,label:()=>'⛲ 동전 던지기 (10코인)',act:()=>{if(S.money<10){toast('코인이 부족해요');return;}addMoney(-10);toast(Math.random()<0.2?'✨ 소원이 이뤄졌어요! +40 코인':'🪙 풍덩! 소원을 빌었어요');if(Math.random()<0.2)addMoney(40);}});}}
+    // 벤치 + 우편함 느낌의 길가 벤치
+    const bench=(x,z,ry)=>{if(!ok(x,z))return;const h=hFn(x,z),c=Math.cos(ry),s=Math.sin(ry);dc.box(1.8,0.1,0.5,'#b07a4a',x,h+0.5,z,ry);dc.box(1.8,0.5,0.08,'#9a6a3c',x-s*0.22,h+0.85,z-c*0.22,ry);dc.box(0.1,0.5,0.5,'#3a3a3f',x+c*0.8,h+0.25,z-s*0.8,ry);dc.box(0.1,0.5,0.5,'#3a3a3f',x-c*0.8,h+0.25,z+s*0.8,ry);addCollider(x,z,0.8);
+      interacts.push({x,z,r:1.4,label:()=>'🪑 앉기',act:()=>sitAt(x,z,hFn(x,z)+0.55,ry)});};
+    for(let k=0;k<3;k++){bench(cx+16+k*8,cz-6.6,0);bench(cx+16+k*8,cz+6.6,Math.PI);}
+    bench(cx+17,cz-8.6,0);bench(cx+17,cz-17.4,Math.PI);bench(cx+12.6,cz-13,-Math.PI/2);bench(cx+21.4,cz-13,Math.PI/2);
+    // 노점 거리 (남동쪽): 차양 + 진열대
+    const sc=['#e85d5d','#4fa3e0','#f0b33c','#58b86b'],snm=['🍞 빵집','🍉 과일 가게','🧸 소품 가게','🍦 아이스크림'];
+    for(let k=0;k<4;k++){const x=cx+14+k*6.2,z=cz+13+(k%2)*1.5;if(!ok(x,z))continue;const h=hFn(x,z),cl=sc[k];
+      dc.box(2.8,0.9,1.1,'#9a6a3c',x,h+0.45,z);dc.box(0.1,2.3,0.1,'#6b4a2f',x-1.3,h+1.15,z-0.5);dc.box(0.1,2.3,0.1,'#6b4a2f',x+1.3,h+1.15,z-0.5);dc.box(0.1,2.7,0.1,'#6b4a2f',x-1.3,h+1.35,z+0.5);dc.box(0.1,2.7,0.1,'#6b4a2f',x+1.3,h+1.35,z+0.5);
+      for(let i=0;i<5;i++)dc.box(0.62,0.06,1.4,i%2?'#ffffff':cl,x-1.25+i*0.62,h+2.5,z);
+      for(let i=0;i<4;i++)dc.sph(0.2,['#ff6f91','#ffd166','#8fd694','#ffb35c'][(i+k)%4],x-1+i*0.66,h+1.0,z);addCollider(x,z,1.5);
+      interacts.push({x,z:z-1.2,r:2.6,label:()=>snm[k]+' · 구경하기',act:()=>{if(S.money<30){toast('코인이 부족해요 (30코인)');return;}addMoney(-30);toast('😋 '+snm[k]+'에서 간식을 샀어요!');}});}
+    // 모닥불 쉼터 (카페 뒤편 서쪽)
+    {const bx=cx-17,bz=cz+7;if(ok(bx,bz)){const h=hFn(bx,bz);for(let i=0;i<8;i++){const a=i/8*6.283;dc.add(dc.G.dod,'#7a8a96',[bx+Math.cos(a)*1.2,h+0.15,bz+Math.sin(a)*1.2],null,[0.35,0.25,0.35]);}
+      dc.cyl(0.12,0.8,'#5a3a22',bx-0.2,h+0.4,bz);dc.cyl(0.12,0.8,'#5a3a22',bx+0.2,h+0.4,bz);
+      const lm=new T.MeshBasicMaterial({color:0xff9a3c}),gm=new T.MeshBasicMaterial({color:0xff7a2c,transparent:true,opacity:0.5,depthWrite:false,blending:T.AdditiveBlending});
+      const fl=new T.Mesh(new T.ConeGeometry(0.4,1.1,8),lm);fl.position.set(bx,h+0.85,bz);world.add(fl);const gl=new T.Mesh(new T.SphereGeometry(1.6,10,8),gm);gl.position.set(bx,h+0.9,bz);world.add(gl);
+      ISLE.fire={fl,gl};ISLE.fireT=0;
+      const pl=new T.PointLight(0xff8a3c,0.9,16);pl.position.set(bx,h+1.4,bz);world.add(pl);ISLE.fireL=pl;
+      for(let i=0;i<4;i++){const a=i*1.571+0.4,lx=bx+Math.cos(a)*2.4,lz=bz+Math.sin(a)*2.4,lh=hFn(lx,lz);dc.cyl(0.3,1.5,'#7a5230',lx,lh+0.3,lz);const ry=-a+Math.PI/2;
+        interacts.push({x:lx,z:lz,r:1.5,label:()=>'🔥 모닥불 앞에 앉기',act:()=>sitAt(lx,lz,lh+0.55,Math.atan2(bx-lx,bz-lz))});}
+      addCollider(bx,bz,1.0);}}
+    // 연못 + 수련 (카페 뒤편 북서쪽)
+    {const px=cx-15,pz=cz-14;if(ok(px,pz)){const h=hFn(px,pz);dc.cyl(5.2,0.12,'#8a7a62',px,h+0.04,pz);dc.cyl(4.7,0.08,'#4fb4d8',px,h+0.12,pz);
+      for(let i=0;i<7;i++){const a=i*0.9,r=1+(i%3)*1.2;dc.cyl(0.45,0.03,'#4f9a4a',px+Math.cos(a)*r,h+0.18,pz+Math.sin(a)*r);if(i%2)dc.sph(0.14,'#ffb3c7',px+Math.cos(a)*r,h+0.26,pz+Math.sin(a)*r);}
+      for(let i=0;i<10;i++){const a=i/10*6.283;dc.add(dc.G.dod,'#8e8c88',[px+Math.cos(a)*5.3,h+0.25,pz+Math.sin(a)*5.3],null,[0.5,0.35,0.5]);}}}
+    // 정원 화단 + 낮은 울타리 (카페 남쪽/뒤)
+    for(let k=0;k<5;k++){const x=cx-10+k*3.1,z=cz+22;if(!ok(x,z))continue;const h=hFn(x,z);dc.box(1.8,0.28,1.6,'#8a6a45',x,h+0.14,z);dc.box(1.6,0.1,1.4,'#4a3426',x,h+0.3,z);
+      for(let i=0;i<6;i++)dc.sph(0.14,fcol[(i+k*2)%6],x-0.6+(i%3)*0.6,h+0.5,z+(i<3?-0.3:0.3));}
+    for(let x=cx-12;x<cx+8;x+=1.6){const z=cz+25;if(!ok(x,z))continue;const h=hFn(x,z);dc.box(0.1,0.8,0.1,'#e8e0d0',x,h+0.4,z);dc.box(1.6,0.08,0.06,'#e8e0d0',x+0.8,h+0.6,z);}
+    // 꽃·덤불 흩뿌리기
+    for(let k=0;k<70;k++){const a=rnd()*6.283,d=9+rnd()*34,x=cx+Math.cos(a)*d,z=cz+Math.sin(a)*d*0.9;if(!ok(x,z,1.4)||Math.abs(z-cz)<2.6&&x>cx+8)continue;const h=hFn(x,z);
+      if(k%3===0){dc.sph(0.55+rnd()*0.3,['#4f9a4a','#6cb35a','#3f8a4a'][k%3],x,h+0.35,z,1,0.8,1);}
+      else{for(let i=0;i<3;i++)dc.sph(0.11,fcol[(k+i)%6],x+(i-1)*0.18,h+0.28,z+(i%2)*0.15);dc.cyl(0.03,0.25,'#4f9a4a',x,h+0.12,z);}}
+    // 전구 줄 (카페 앞 → 가로등 따라, 밤에 반짝)
+    for(let k=0;k<7;k++){const x=cx+9.5+k*0.0,z=cz-6+k*2;/* 테라스 앞 전구 */const h=fy+3.1;const lm=new T.MeshBasicMaterial({color:0xffe2a0}),gm=new T.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending});lampReg(lm,gm);
+      const b=new T.Mesh(new T.SphereGeometry(0.12,8,6),lm);b.position.set(x,h-Math.sin(k/6*3.1416)*0.0-Math.abs(Math.sin(k*1.047))*0.35,z);world.add(b);const g=new T.Mesh(new T.SphereGeometry(0.5,8,6),gm);g.position.copy(b.position);world.add(g);}
+    dc.build(world);
+    // 손님 · 주민 NPC
+    const NL=[{sk:'#e0a97c',hs:1,hc:'#3a2a1a',tc:'#ff8aa8',bc:'#2b3a55',ht:0,hcc:'#f3a712',gl:0,bp:0,hh:1},{sk:'#f0c4a0',hs:4,hc:'#5a3a22',tc:'#58b86b',bc:'#6b7a4a',ht:2,hcc:'#e4572e',gl:1,bp:1,hh:1},{sk:'#c68a5c',hs:2,hc:'#1b1b1f',tc:'#4fa3e0',bc:'#3a3a40',ht:1,hcc:'#f3a712',gl:0,bp:0,hh:1,mg:1}];
+    [['카페 단골',cx+17,cz-11.5],['산책 중인 주민',cx+24,cz+2],['노점 손님',cx+17,cz+11],['모닥불 여행자',cx-17,cz+10],['낚시꾼',cx+13,cz-19],['정원사',cx-3,cz+21]].forEach((n,i)=>{if(ok(n[1],n[2]))hubNpc(n[1],n[2],hFn(n[1],n[2]),n[0],NL[i%3]);});}
   pb.build(world);um.build(world);rk.build(world);
   // 카페 간판 기둥 표지판 (길 입구)
   {const x=startX-8,z=cz+3.4,h=hFn(x,z),sb=mkBatchT();sb.box(0.16,2.2,0.16,'#6b4a2f',x,h+1.1,z);sb.build(world);
@@ -8674,6 +8720,7 @@ function addStarIsle(){
 }
 // ---------- 매 프레임 ----------
 function starTick(dt){
+  if(ISLE.fire){ISLE.fireT+=dt;const f=1+Math.sin(ISLE.fireT*13)*0.12+Math.sin(ISLE.fireT*31)*0.08;ISLE.fire.fl.scale.set(f,f*1.1,f);ISLE.fire.gl.scale.setScalar(f);if(ISLE.fireL)ISLE.fireL.intensity=0.8+(f-1)*2;}
   rkUpdate(dt);rpgLoadVis();cfTick(dt);cfLabels();
   // 야자수 쓰러짐 · 다시 자람
   for(const p of ISLE.palms){if(p.st===0)continue;p.t+=dt;
