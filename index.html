@@ -6229,7 +6229,8 @@ function takeShot(){
   wantShot=true;
 }
 function finishShot(){
-  let url='';try{url=canvas.toDataURL('image/png');}catch(e){}
+  let url='',blob=null;try{url=canvas.toDataURL('image/png');}catch(e){}
+  try{canvas.toBlob(b=>{blob=b;},'image/png');}catch(e){}
   const flash=el('div',{style:'position:absolute;inset:0;background:#fff;opacity:.85;transition:opacity .5s;z-index:60;pointer-events:none'});$('hud').append(flash);
   requestAnimationFrame(()=>{flash.style.opacity='0';});setTimeout(()=>flash.remove(),600);
   if(!url){toast('사진을 만들지 못했어요');return;}
@@ -6238,7 +6239,12 @@ function finishShot(){
   const v=el('div',{id:'shotv'},
     el('img',{src:url,alt:'찍은 사진'}),
     el('div',{class:'btnrow'},
-      el('a',{class:'btn primary',href:url,download:name,text:'💾 저장'}),
+      el('button',{class:'btn primary',type:'button',text:'💾 저장',onclick:async()=>{
+        let b=blob;if(!b){try{b=await (await fetch(url)).blob();}catch(e){}}
+        if(!b){toast('사진을 길게 눌러서 저장해 주세요');return;}
+        try{const f=new File([b],name,{type:'image/png'});if(COARSE&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:'고아산 빌리지'});return;}}catch(e){if(e&&e.name==='AbortError')return;}
+        try{const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),8000);toast('저장했어요 · 다운로드 폴더를 확인해 주세요');}catch(e){toast('사진을 길게 눌러서 저장해 주세요');}}}),
+      el('button',{class:'btn',type:'button',text:'새 탭으로 열기',onclick:async()=>{let b=blob;if(!b){try{b=await (await fetch(url)).blob();}catch(e){}}if(!b)return;const u=URL.createObjectURL(b);if(!window.open(u,'_blank'))toast('팝업이 막혔어요. 사진을 길게 눌러서 저장해 주세요');}}),
       el('button',{class:'btn',type:'button',onclick:()=>v.remove(),text:'닫기'})),
     el('p',{class:'note2',text:'저장이 안 되면 사진을 길게 눌러(또는 우클릭) 저장하세요'}));
   $('hud').append(v);
