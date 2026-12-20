@@ -1217,12 +1217,14 @@ const sea=new T.Mesh(seaGeo,new T.MeshPhongMaterial({color:0x2c88b5,transparent:
 sea.position.set(-400,0,0);sea.receiveShadow=true;world.add(sea);
 {const far=new T.Mesh(new T.PlaneGeometry(4000,4000),new T.MeshPhongMaterial({color:0x2c88b5,transparent:true,opacity:0.8,shininess:90,specular:0x88aacc,flatShading:true}));far.rotation.x=-Math.PI/2;far.position.y=-0.3;world.add(far);}
 var WAVE_A=1;
+// 여러 방향의 파도가 겹친 실제 같은 바다: 파장이 길수록 빠르고 크며(심해파 분산), 마루는 뾰족하고 골은 완만해요
+const WVC=[[0.34,160,0.30,0.0],[0.2,92,-0.55,1.7],[0.11,58,1.05,3.1],[0.13,240,0.08,4.4],[0.05,36,2.3,5.2]].map(w=>{const k=6.2832/w[1];return{a:w[0],kx:Math.cos(w[2])*k,kz:Math.sin(w[2])*k,om:Math.sqrt(9.8*k)*0.9,ph:w[3]};});
+function waveY(x,z,t){let y=0;for(let i=0;i<WVC.length;i++){const w=WVC[i];y+=w.a*(Math.exp(Math.sin(x*w.kx+z*w.kz-t*w.om+w.ph))-1.266)/1.45;}return y*WAVE_A;}
 function updateSea(t){
   const p=seaGeo.attributes.position.array;
-  for(let i=0;i<p.length;i+=3){const x=seaBase[i]-590,z=seaBase[i+2];p[i+1]=(Math.sin(x*0.045+t*1.2)*0.13+Math.cos(z*0.05+t*0.9)*0.1)*WAVE_A;}
+  for(let i=0;i<p.length;i+=3)p[i+1]=waveY(seaBase[i]-400,seaBase[i+2],t);
   seaGeo.attributes.position.needsUpdate=true;seaGeo.computeVertexNormals();
 }
-function waveY(x,z,t){return (Math.sin(x*0.045+t*1.2)*0.13+Math.cos(z*0.05+t*0.9)*0.1)*WAVE_A;}
 
 // stream ribbon
 let streamTex,streamMesh=null,streamGeo=null,streamBase=null,streamIdxFull=null;
@@ -4399,17 +4401,186 @@ function makeCrater(x,z,rad,depth){
   if(!TERR_H)return;
   const st=SIZE/SEG,W=SEG+1,pos=terrainGeo.attributes.position,col=terrainGeo.attributes.color;
   const c0=Math.max(0,Math.floor((x-rad+SIZE/2)/st)),c1=Math.min(SEG,Math.ceil((x+rad+SIZE/2)/st)),r0=Math.max(0,Math.floor((z-rad+SIZE/2)/st)),r1=Math.min(SEG,Math.ceil((z+rad+SIZE/2)/st));
-  let any=false;
+  let any=false,cMin=99;
   for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){
     const vx=c*st-SIZE/2,vz=r*st-SIZE/2,d=Math.hypot(vx-x,vz-z);if(d>=rad)continue;
     if(zoneT(vx,vz)>0||cityT(vx,vz)>0||NI_PROT(vx,vz))continue;
     const i=r*W+c,h=TERR_H[i];if(h<0.35)continue;
-    const u=1-(d/rad)*(d/rad),nh=Math.max(0.2,h-depth*u);
+    const u=1-(d/rad)*(d/rad),flo=hFn(vx,vz)<4?-2.5:0.2,nh=Math.max(flo,h-depth*u);
+    if(nh<cMin)cMin=nh;
     TERR_H[i]=nh;pos.setY(i,nh);CRM[i]=1;any=true;
     const k=Math.pow(Math.max(0,1-d/rad),0.6)*0.85;
     col.setXYZ(i,col.getX(i)*(1-k)+0.16*k,col.getY(i)*(1-k)+0.13*k,col.getZ(i)*(1-k)+0.11*k);
   }
-  if(any){pos.needsUpdate=true;col.needsUpdate=true;}
+  if(any){pos.needsUpdate=true;col.needsUpdate=true;craterWater(x,z,rad,cMin);}
+}
+// ---------- 물 시뮬레이션 (virtual pipes): 높은 곳에서 낮은 곳으로 실제로 흘러 퍼져요 ----------
+const WS=[],WN=72,WG=9.8;
+function waterWindow(x,z){
+  const st=SIZE/SEG,cx=Math.floor((x+SIZE/2)/st),cz=Math.floor((z+SIZE/2)/st);
+  for(const w of WS){if(cx>=w.c0+8&&cx<w.c0+WN-8&&cz>=w.r0+8&&cz<w.r0+WN-8){w.sleep=0;return w;}}
+  const c0=clamp(cx-(WN>>1),0,SEG+1-WN),r0=clamp(cz-(WN>>1),0,SEG+1-WN),n2=WN*WN;
+  const w={c0,r0,d:new Float32Array(n2),b:new Float32Array(n2),fl:new Float32Array(n2*4),src:new Float32Array(n2).fill(-99),show:new Uint8Array(n2),sleep:0,calm:0,fr:0};
+  for(let j=0;j<WN;j++)for(let i=0;i<WN;i++){streamQuery((c0+i)*st-SIZE/2,(r0+j)*st-SIZE/2);if(sD<3.2)w.src[j*WN+i]=SY[sI]+0.55;}
+  const pos=new Float32Array(n2*3),col=new Float32Array(n2*3),idx=[];
+  for(let j=0;j<WN;j++)for(let i=0;i<WN;i++){const k=j*WN+i;pos[k*3]=(c0+i)*st-SIZE/2;pos[k*3+2]=(r0+j)*st-SIZE/2;}
+  for(let j=0;j<WN-1;j++)for(let i=0;i<WN-1;i++){const a=j*WN+i;idx.push(a,a+WN,a+1,a+1,a+WN,a+WN+1);}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('color',new T.BufferAttribute(col,3));g.setIndex(idx);
+  const m=new T.Mesh(g,new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:0.86,shininess:110,specular:0xaaccdd,side:T.DoubleSide,depthWrite:false}));
+  m.frustumCulled=false;m.renderOrder=2;world.add(m);w.m=m;w.g=g;
+  WS.push(w);
+  while(WS.length>4){const o=WS.shift();world.remove(o.m);o.g.dispose();}
+  return w;
+}
+function waterStep(w,dt){
+  const st=SIZE/SEG,W=SEG+1,n=WN,d=w.d,b=w.b,f=w.fl,l=st,A=l*l;let mx=0;
+  for(let j=0;j<n;j++){const row=(w.r0+j)*W+w.c0;for(let i=0;i<n;i++)b[j*n+i]=TERR_H[row+i];}
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const k=j*n+i,h0=b[k]+d[k],o=k*4;
+    let a0=i>0?Math.max(0,f[o]*0.985+dt*l*WG*(h0-b[k-1]-d[k-1])):0;
+    let a1=i<n-1?Math.max(0,f[o+1]*0.985+dt*l*WG*(h0-b[k+1]-d[k+1])):0;
+    let a2=j>0?Math.max(0,f[o+2]*0.985+dt*l*WG*(h0-b[k-n]-d[k-n])):0;
+    let a3=j<n-1?Math.max(0,f[o+3]*0.985+dt*l*WG*(h0-b[k+n]-d[k+n])):0;
+    const tot=a0+a1+a2+a3;
+    if(tot>0){const K=Math.min(1,d[k]*A/(tot*dt));a0*=K;a1*=K;a2*=K;a3*=K;}
+    f[o]=a0;f[o+1]=a1;f[o+2]=a2;f[o+3]=a3;
+  }
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const k=j*n+i,o=k*4;
+    let inn=0;if(i>0)inn+=f[(k-1)*4+1];if(i<n-1)inn+=f[(k+1)*4];if(j>0)inn+=f[(k-n)*4+3];if(j<n-1)inn+=f[(k+n)*4+2];
+    let v=d[k]+dt*(inn-f[o]-f[o+1]-f[o+2]-f[o+3])/A;
+    const sc=w.src[k];
+    if(b[k]<0&&v<-b[k])v=-b[k];               // 해수면 아래는 바닷물이 채움
+    else if(sc>-90){if(sc-b[k]>v)v=sc-b[k];}  // 하천은 계속 물을 공급
+    else v-=dt*0.0015;                         // 땅속으로 스며듦
+    d[k]=v>0?v:0;
+    const m=Math.abs(f[o+1]-f[o])+Math.abs(f[o+3]-f[o+2]);if(m>mx)mx=m;
+  }
+  return mx;
+}
+function waterRender(w,t,normals){
+  const n=WN,W=SEG+1,pos=w.g.attributes.position.array,col=w.g.attributes.color.array,d=w.d,b=w.b,f=w.fl;
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const k=j*n+i,bi=(w.r0+j)*W+w.c0+i,dep=d[k],show=dep>0.03&&(CRM[bi]||(b[k]>=0&&w.src[k]<-90));
+    w.show[k]=show?1:0;
+    if(show){
+      const x=pos[k*3],z=pos[k*3+2];
+      pos[k*3+1]=b[k]+dep+Math.sin(x*0.55+z*0.4-t*2.4)*0.02*Math.min(1,dep);
+      const o=k*4,sp=Math.abs(f[o+1]-f[o])+Math.abs(f[o+3]-f[o+2]);
+      const foam=Math.min(1,sp*0.05+Math.max(0,0.25-dep)*1.6);
+      const dp=Math.exp(-dep*0.9),r=0.17+0.2*dp,g=0.42+0.3*dp,bl=0.58+0.2*dp;
+      col[k*3]=r+(1-r)*foam*0.85;col[k*3+1]=g+(1-g)*foam*0.85;col[k*3+2]=bl+(1-bl)*foam*0.85;
+    }else pos[k*3+1]=b[k]-0.25;
+  }
+  w.g.attributes.position.needsUpdate=true;w.g.attributes.color.needsUpdate=true;
+  if(normals)w.g.computeVertexNormals();
+}
+function updateWater(dt,t){
+  if(!WS.length)return;
+  const h=Math.min(dt,0.05)*1.5;
+  for(const w of WS){
+    if(w.sleep<1){let mx=0;for(let s=0;s<2;s++)mx=Math.max(mx,waterStep(w,h));
+      if(mx<0.02){w.calm+=dt;if(w.calm>3)w.sleep=1;}else w.calm=0;
+      w.fr++;waterRender(w,t,(w.fr&1)===0);}
+  }
+}
+const WD={d:0,s:0};
+function waterDepthAt(x,z){
+  WD.d=0;WD.s=0;if(!WS.length)return WD;
+  const st=SIZE/SEG,cx=Math.round((x+SIZE/2)/st),cz=Math.round((z+SIZE/2)/st);
+  for(const w of WS){const i=cx-w.c0,j=cz-w.r0;if(i<0||j<0||i>=WN||j>=WN)continue;const k=j*WN+i;
+    if(w.show[k]){WD.d=w.d[k];WD.s=w.b[k]+w.d[k];return WD;}}
+  return WD;
+}
+function craterWater(x,z,rad,minH){
+  try{
+    // 하천 리본이 공중에 뜨지 않도록 파인 곳을 따라 내려앉힘
+    if(streamGeo&&streamBase){
+      const pa=streamGeo.attributes.position.array;let ch=false;
+      for(let i=0;i<SN;i++){
+        if(Math.abs(SX[i]-x)>rad+8||Math.abs(SZ[i]-z)>rad+8)continue;
+        for(let k=0;k<2;k++){
+          const o=i*6+k*3,vx=streamBase[o],vz=streamBase[o+2],th=terrainH(vx,vz);
+          if(th<hFn(vx,vz)-0.3){const ny=Math.min(streamBase[o+1],th+0.3);if(ny<streamBase[o+1]){streamBase[o+1]=ny;pa[o+1]=Math.min(pa[o+1],ny);ch=true;}}
+        }
+      }
+      if(ch)streamGeo.attributes.position.needsUpdate=true;
+    }
+    waterWindow(x,z);
+  }catch(e){console.warn('crater water',e);}
+}
+// ---------- 폭발 파편: 포물선·회전·지면 튕김·물 튀김·연기 꼬리 ----------
+const DB_N=420,DB=[],dbDummy=new T.Object3D(),dbCol=new T.Color(),dbTmp=new T.Color();let dbIM=null,dbNext=0,dbLive=0;
+function dbInit(){
+  const g=new T.IcosahedronGeometry(1,0);
+  dbIM=new T.InstancedMesh(g,new T.MeshLambertMaterial({color:0xffffff,flatShading:true}),DB_N);
+  dbIM.instanceMatrix.setUsage(T.DynamicDrawUsage);dbIM.frustumCulled=false;
+  for(let i=0;i<DB_N;i++){DB.push({on:false,x:0,y:0,z:0,vx:0,vy:0,vz:0,rx:0,ry:0,rz:0,wx:0,wy:0,wz:0,sx:0,sy:0,sz:0,rest:0,age:0,tr:0,fire:false,water:0,splash:false});
+    dbDummy.position.set(0,-999,0);dbDummy.scale.setScalar(0);dbDummy.updateMatrix();dbIM.setMatrixAt(i,dbDummy.matrix);dbIM.setColorAt(i,dbCol.set(0x777777));}
+  world.add(dbIM);
+}
+function groundColAt(x,z,out){
+  const st=SIZE/SEG,c=clamp(Math.round((x+SIZE/2)/st),0,SEG),r=clamp(Math.round((z+SIZE/2)/st),0,SEG),i=r*(SEG+1)+c,ca=terrainGeo.attributes.color;
+  return out.setRGB(ca.getX(i),ca.getY(i),ca.getZ(i));
+}
+function spawnChunk(x,y,z,vx,vy,vz,size,color,fire){
+  if(!dbIM)dbInit();
+  const c=DB[dbNext],i=dbNext;dbNext=(dbNext+1)%DB_N;
+  if(!c.on)dbLive++;
+  c.on=true;c.x=x;c.y=y;c.z=z;c.vx=vx;c.vy=vy;c.vz=vz;
+  c.rx=Math.random()*6.28;c.ry=Math.random()*6.28;c.rz=Math.random()*6.28;
+  const w=(4+Math.random()*10)/Math.max(0.6,Math.sqrt(size*3));c.wx=(Math.random()-0.5)*w;c.wy=(Math.random()-0.5)*w;c.wz=(Math.random()-0.5)*w;
+  c.sx=size*(0.7+Math.random()*0.6);c.sy=size*(0.5+Math.random()*0.6);c.sz=size*(0.7+Math.random()*0.6);
+  c.rest=0;c.age=0;c.tr=Math.random()*0.08;c.fire=!!fire;c.water=0;c.splash=false;
+  dbIM.setColorAt(i,dbCol.set(color));dbIM.instanceColor.needsUpdate=true;
+}
+function spawnDebris(x,y,z,R,wet){
+  const n=Math.min(90,Math.round(22+R*3));
+  for(let i=0;i<n;i++){
+    const a=Math.random()*6.283,el=0.5+Math.random()*0.95,sp=(4+R*0.3+Math.random()*R*0.55)*(0.55+Math.random()*0.8);
+    const vx=Math.cos(a)*Math.cos(el)*sp,vz=Math.sin(a)*Math.cos(el)*sp,vy=Math.sin(el)*sp;
+    const big=Math.random()<0.12,size=(big?0.35:0.1)+Math.pow(Math.random(),2)*(big?0.4:0.28)*(1+R*0.025);
+    if(wet){spawnChunk(x,y,z,vx*0.6,vy*0.9,vz*0.6,0.07+Math.random()*0.1,Math.random()<0.5?'#e8f5ff':'#9fd2ee',false);continue;}
+    const q=Math.random();let col,fire=false;
+    if(q<0.16){col=dbCol.set(0xff8a2a);fire=true;}
+    else if(q<0.3)col=dbCol.set(0x2a2420);
+    else if(q<0.5)col=dbCol.set(0x6f6d6a);
+    else{groundColAt(x+Math.cos(a)*R*0.5,z+Math.sin(a)*R*0.5,dbTmp);const k=0.65+Math.random()*0.3;col=dbCol.setRGB(dbTmp.r*k*0.8+0.16*0.2,dbTmp.g*k*0.8+0.13*0.2,dbTmp.b*k*0.8+0.11*0.2);}
+    spawnChunk(x+(Math.random()-0.5)*R*0.3,y,z+(Math.random()-0.5)*R*0.3,vx,vy,vz,fire?size*0.5:size,col.getHex(),fire);
+  }
+}
+function updateDebris(dt){
+  if(!dbIM||!dbLive)return;
+  dt=Math.min(dt,0.05);
+  for(let i=0;i<DB_N;i++){
+    const c=DB[i];if(!c.on)continue;
+    c.age+=dt;
+    c.vy-=17*dt;const drag=Math.max(0,1-0.12*dt);c.vx*=drag;c.vz*=drag;
+    c.x+=c.vx*dt;c.y+=c.vy*dt;c.z+=c.vz*dt;
+    c.rx+=c.wx*dt;c.ry+=c.wy*dt;c.rz+=c.wz*dt;
+    const rad=Math.max(c.sx,c.sy,c.sz)*0.6,th=terrainH(c.x,c.z)+rad*0.6,sea=hFn(c.x,c.z)<-0.2;
+    let sc=1;
+    if(sea&&c.y<0.1){
+      if(!c.splash){c.splash=true;burst(c.x,0.25,c.z,['#ffffff','#bfe6ff'],Math.min(6,2+Math.round(rad*8)),2.5);}
+      c.water+=dt;c.vx*=0.9;c.vz*=0.9;c.vy=Math.max(c.vy,-0.7)*0.9;c.wx*=0.9;c.wy*=0.9;c.wz*=0.9;
+      sc=Math.max(0,1-c.water/1.4);if(c.water>1.4){c.on=false;dbLive--;}
+    }else if(c.y<th){
+      c.y=th;
+      if(c.vy<-2){c.vy*=-0.36;c.vx*=0.7;c.vz*=0.7;c.wx*=0.6;c.wy*=0.6;c.wz*=0.6;if(Math.random()<0.5)burst(c.x,c.y,c.z,['#8a7a62','#6f6354'],1,1.4);}
+      else{c.vy=0;const f=Math.max(0,1-9*dt);c.vx*=f;c.vz*=f;c.wx*=f;c.wy*=f;c.wz*=f;c.rest+=dt;}
+      if(c.rest>5)sc=Math.max(0,1-(c.rest-5)/1.5);
+      if(c.rest>6.5){c.on=false;dbLive--;}
+    }
+    if(c.age>14&&c.on){c.on=false;dbLive--;}
+    // 연기·불씨 꼬리
+    if(c.on&&c.rest===0&&(c.fire||(Math.abs(c.vy)+Math.hypot(c.vx,c.vz)>10&&rad>0.2))){
+      c.tr-=dt;if(c.tr<=0){c.tr=0.07;burst(c.x,c.y,c.z,c.fire?['#ff7a1a','#ffd27a']:['#3a3a3a','#555555'],1,0.5);}
+    }
+    if(c.on){dbDummy.position.set(c.x,c.y,c.z);dbDummy.rotation.set(c.rx,c.ry,c.rz);dbDummy.scale.set(c.sx*sc,c.sy*sc,c.sz*sc);}
+    else{dbDummy.position.set(0,-999,0);dbDummy.scale.setScalar(0);}
+    dbDummy.updateMatrix();dbIM.setMatrixAt(i,dbDummy.matrix);
+  }
+  dbIM.instanceMatrix.needsUpdate=true;
 }
 function boomFlashFx(a){
   let e=document.getElementById('boomFlash');
@@ -4425,6 +4596,8 @@ function explode(x,y,z,o){
   SLB_FX.push({sp,rg,t:0,S:R/15,d:0});
   burst(x,fy,z,['#ff7a1a','#ffd27a','#ffffff','#555555'],Math.min(60,20+R*2),6+R*0.35);
   burst(x,fy+1,z,['#3a3a3a','#555555','#777777'],Math.min(40,10+R),3+R*0.25);
+  spawnDebris(x,fy,z,R,wet);
+  if(!wet)burst(x,fy,z,['#a89878','#8a7a62'],Math.min(40,12+R),2+R*0.3);
   // placed blocks: everything inside the radius breaks (edges break less); TNT in range chains
   let mine=0,cnt=0;const r=Math.ceil(R),cx0=Math.floor(x),cy0=Math.floor(y),cz0=Math.floor(z);
   if(vox.size)for(let ax=cx0-r;ax<=cx0+r;ax++)for(let ay=cy0-r;ay<=cy0+r;ay++){
@@ -4437,7 +4610,7 @@ function explode(x,y,z,o){
       if(inCityXZ(ax+0.5,az+0.5))continue;
       const q=d/R;if(q>0.55&&rnd()<(q-0.55)/0.45*0.9)continue;
       if(removeCell(ax,ay,az)===2)mine=1;
-      if(++cnt%3===0&&BLOCKS[t])burst(ax+0.5,ay+0.5,az+0.5,[BLOCKS[t].c],1,4+rnd()*6);
+      if(++cnt%2===0&&BLOCKS[t]){const dl=d||1,sp=6+R*0.5+rnd()*6;spawnChunk(ax+0.5,ay+0.5,az+0.5,(ax+0.5-x)/dl*sp,(ay+0.5-y)/dl*sp+3+rnd()*4,(az+0.5-z)/dl*sp,0.14+rnd()*0.16,BLOCKS[t].c,false);}
     }
   }
   if(mine)markDirty(true);
@@ -4445,7 +4618,7 @@ function explode(x,y,z,o){
   let tn=0;
   for(const t of treesNear(x,z,R*1.25)){
     const d=Math.hypot(t.x-x,t.z-z);
-    if(d<R*0.85){setTreeVisible(t,false);if(++tn%2===0)burst(t.x,t.y+1.5,t.z,['#3f7a3a','#6b4a2f','#7cb455'],4,5);setTimeout(()=>regrowTree(t),90000);}
+    if(d<R*0.85){setTreeVisible(t,false);if(++tn%2===0){burst(t.x,t.y+1.5,t.z,['#3f7a3a','#6b4a2f','#7cb455'],4,5);for(let q=0;q<3;q++){const a2=rnd()*6.283,v=5+rnd()*6;spawnChunk(t.x,t.y+1.2,t.z,Math.cos(a2)*v,4+rnd()*6,Math.sin(a2)*v,0.15+rnd()*0.2,q?'#6b4a2f':'#4a8a3a',false);}}setTimeout(()=>regrowTree(t),90000);}
     else if(rnd()<0.7)igniteTree(t);
   }
   // ground crater
@@ -4584,6 +4757,41 @@ function exitBoat(noMove){
   }
   P.vx=P.vz=0;P.emote=null;P.seatY=0;
 }
+// ---------- 배 항적(웨이크): 양옆으로 퍼지는 V자 거품 + 프로펠러 물살 ----------
+const WK_N=220,WK=[],wkDummy=new T.Object3D(),wkCol=new T.Color(),wkFoam=new T.Color(0xffffff),wkWater=new T.Color(0x3f9cc4);let wkIM=null,wkNext=0,wkLive=0,wkAcc=0;
+function wkInit(){
+  const g=new T.CircleGeometry(0.5,10);g.rotateX(-Math.PI/2);
+  wkIM=new T.InstancedMesh(g,new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.6,depthWrite:false}),WK_N);
+  wkIM.instanceMatrix.setUsage(T.DynamicDrawUsage);wkIM.frustumCulled=false;wkIM.renderOrder=3;
+  for(let i=0;i<WK_N;i++){WK.push({on:false,x:0,z:0,vx:0,vz:0,age:0,life:1,s0:1,s1:2});wkDummy.position.set(0,-999,0);wkDummy.scale.setScalar(0);wkDummy.updateMatrix();wkIM.setMatrixAt(i,wkDummy.matrix);wkIM.setColorAt(i,wkFoam);}
+  world.add(wkIM);
+}
+function wkSpawn(x,z,vx,vz,s0,s1,life){
+  if(!wkIM)wkInit();
+  const c=WK[wkNext];wkNext=(wkNext+1)%WK_N;if(!c.on)wkLive++;
+  c.on=true;c.x=x;c.z=z;c.vx=vx;c.vz=vz;c.age=0;c.life=life;c.s0=s0;c.s1=s1;
+}
+function wakeEmit(dt,sx,sz,rx,rz,spd,hw){
+  wkAcc+=dt*(2+spd*1.6);
+  while(wkAcc>=1){wkAcc-=1;
+    const j=(Math.random()-0.5)*0.6,sd=Math.min(1.4,0.4+spd*0.07);
+    wkSpawn(sx+rx*hw*0.9+j,sz+rz*hw*0.9+j,rx*sd,rz*sd,0.7,2.6+spd*0.12,3.2+Math.random());     // 오른쪽으로 퍼지는 물결
+    wkSpawn(sx-rx*hw*0.9+j,sz-rz*hw*0.9+j,-rx*sd,-rz*sd,0.7,2.6+spd*0.12,3.2+Math.random());   // 왼쪽
+    if(Math.random()<0.7)wkSpawn(sx+j,sz+j,0,0,0.9,1.6,2.0+Math.random()*0.8);                    // 가운데 프로펠러 물살
+  }
+}
+function updateWake(dt,t){
+  if(!wkIM||!wkLive)return;
+  for(let i=0;i<WK_N;i++){
+    const c=WK[i];if(!c.on)continue;
+    c.age+=dt;if(c.age>=c.life){c.on=false;wkLive--;wkDummy.position.set(0,-999,0);wkDummy.scale.setScalar(0);wkDummy.updateMatrix();wkIM.setMatrixAt(i,wkDummy.matrix);continue;}
+    const u=c.age/c.life;c.x+=c.vx*dt*(1-u);c.z+=c.vz*dt*(1-u);
+    const sz=c.s0+(c.s1-c.s0)*Math.sqrt(u),fade=1-u;
+    wkDummy.position.set(c.x,waveY(c.x,c.z,t)+0.07,c.z);wkDummy.scale.set(sz,1,sz*(0.8+0.2*Math.sin(i)));wkDummy.rotation.set(0,i,0);wkDummy.updateMatrix();wkIM.setMatrixAt(i,wkDummy.matrix);
+    wkIM.setColorAt(i,wkCol.copy(wkWater).lerp(wkFoam,Math.pow(fade,1.4)));
+  }
+  wkIM.instanceMatrix.needsUpdate=true;if(wkIM.instanceColor)wkIM.instanceColor.needsUpdate=true;
+}
 function boatStep(dt){
   const C=BOATS[BOAT.k];let th=0,st=0,dv=0;
   if(!chatOpen){
@@ -4610,11 +4818,24 @@ function boatStep(dt){
   nx=clamp(nx,-LIM,LIM);nz=clamp(nz,-LIM,LIM);if(!inWaterAt(nx,nz)){nx=BOAT.x;nz=BOAT.z;}
   BOAT.x=nx;BOAT.z=nz;BOAT.vf=vf;
   if(C.sub){const dmax=Math.min(40,Math.max(0,-hFn(BOAT.x,BOAT.z)-1.4));BOAT.dvS=(BOAT.dvS||0)+(dv-(BOAT.dvS||0))*Math.min(1,dt*3);let nd=BOAT.d+BOAT.dvS*2.4*dt;if(nd>dmax)nd=BOAT.d+(dmax-BOAT.d)*Math.min(1,dt*6);BOAT.d=Math.max(0,nd);BOAT.spin+=vf*dt*3+dt*(th?6:0);}
-  const wy=waveY(BOAT.x,BOAT.z,tAcc),wy2=waveY(BOAT.x+fx*1.5,BOAT.z+fz*1.5,tAcc),wy3=waveY(BOAT.x-fx*1.5,BOAT.z-fz*1.5,tAcc);
-  const surf=C.sub?clamp(1-BOAT.d/1.6,0,1):1;
-  BOAT.y=C.sub&&BOAT.d>0.6?0.05:wy*surf+0.05;
-  BOAT.pitch+=(-(wy2-wy3)/3*surf+(C.sub?-(BOAT.dvS||0)*0.1:-vf*0.012*(C.top>10?1:0))-BOAT.pitch)*Math.min(1,dt*3);
-  BOAT.roll+=(clamp(BOAT.steer*vf*0.02,-0.25,0.25)+Math.sin(tAcc*1.7)*0.03*surf*surf-BOAT.roll)*Math.min(1,dt*3);
+  const hl=C.sub?4.2:2.3,hw=C.sub?1.3:1.0,rxv=-Math.cos(h),rzv=Math.sin(h);
+  const wyC=waveY(BOAT.x,BOAT.z,tAcc),hF=waveY(BOAT.x+fx*hl,BOAT.z+fz*hl,tAcc),hB=waveY(BOAT.x-fx*hl,BOAT.z-fz*hl,tAcc),hR=waveY(BOAT.x+rxv*hw,BOAT.z+rzv*hw,tAcc),hLf=waveY(BOAT.x-rxv*hw,BOAT.z-rzv*hw,tAcc);
+  const surf=C.sub?clamp(1-BOAT.d/1.6,0,1):1,hTar=((hF+hB+hR+hLf)*0.25)*surf+0.05;
+  if(C.sub&&BOAT.d>0.6){BOAT.y=0.05;BOAT.hv=0;}
+  else{BOAT.hv=(BOAT.hv||0)+(26*(hTar-BOAT.y)-6.5*(BOAT.hv||0))*dt;BOAT.y+=BOAT.hv*dt;}
+  const pT=-Math.atan((hF-hB)/(2*hl))*surf+(C.sub?-(BOAT.dvS||0)*0.1:-vf*0.012*(C.top>10?1:0));
+  BOAT.pitch+=(pT-BOAT.pitch)*Math.min(1,dt*4);
+  const rT=clamp(BOAT.steer*vf*0.02,-0.25,0.25)+Math.atan((hLf-hR)/(2*hw))*surf;
+  BOAT.roll+=(rT-BOAT.roll)*Math.min(1,dt*3.5);
+  // 뱃머리 물보라 + 파도에 부딪히는 충격 + 항적(웨이크)
+  if(!C.sub||BOAT.d<0.5){
+    const spd=Math.abs(vf),bx=BOAT.x+fx*hl,bz=BOAT.z+fz*hl;
+    const rate=(hF-(BOAT.hbPrev==null?hF:BOAT.hbPrev))/Math.max(dt,0.001);BOAT.hbPrev=hF;
+    BOAT.spT=(BOAT.spT||0)-dt;
+    if(spd>5&&rate<-1.2&&BOAT.spT<=0){BOAT.spT=0.35;burst(bx,hF+0.3,bz,['#ffffff','#d6efff'],Math.min(14,6+spd*0.5),3+spd*0.25);SFX.splash();}
+    else if(spd>7&&BOAT.spT<=0){BOAT.spT=0.14;burst(bx,hF+0.2,bz,['#ffffff','#d6efff'],2,2+spd*0.12);}
+    if(spd>1.2)wakeEmit(dt,BOAT.x-fx*hl*0.9,BOAT.z-fz*hl*0.9,rxv,rzv,spd,hw);
+  }
   P.x=BOAT.x;P.z=BOAT.z;P.y=BOAT.y-BOAT.d;P.ry=BOAT.h;P.vx=BOAT.vx;P.vz=BOAT.vz;P.grounded=true;P.swim=false;
   boatPose();
   const av=me.av;av.state.anim='sit';av.state.speed=0;
@@ -6309,13 +6530,13 @@ function updatePlayer(dt){
   if(P.grounded&&!P.swim&&!P.slip&&sp>0.6&&!P.work&&!P.emote){P.stepD=(P.stepD||0)+sp*dt;if(P.stepD>(run?2.3:1.55)){P.stepD=0;SFX.step(stepSurface());}}
   else if(P.swim&&sp>0.4){P.stepD=(P.stepD||0)+dt;if(P.stepD>0.55){P.stepD=0;SFX.splash();}}
   const gh=groundAt(P.x,P.z,P.y);
-  const wasSwim=P.swim;P.swim=!UG.on&&gh<-0.9&&!(TUN.on&&P.y<-3);
+  const wasSwim=P.swim,wd=waterDepthAt(P.x,P.z);P.swim=!UG.on&&(gh<-0.9||wd.d>1.0)&&!(TUN.on&&P.y<-3);
   if((jumpReq||(keys.has(' ')&&!chatOpen))&&!P.swim&&!P.work&&!P.slip){
     if(P.emote&&P.emote!=='jump'&&P.grounded){P.emote=null;P.seatY=0;}
     if(P.grounded&&!P.emote){P.vy=6.4;P.grounded=false;SFX.jump();}
   }
   jumpReq=false;
-  if(P.swim){P.y=-0.42+waveY(P.x,P.z,tAcc)*0.8;P.vy=0;P.grounded=true;P.emote=null;P.work=null;P.slip=null;P.seatY=0;}
+  if(P.swim){P.y=(wd.d>0.3?wd.s:0)-0.42+waveY(P.x,P.z,tAcc)*0.8;P.vy=0;P.grounded=true;P.emote=null;P.work=null;P.slip=null;P.seatY=0;}
   else if(P.grounded){
     if(P.y-gh>0.45&&!wasSwim){P.grounded=false;}
     else P.y=gh+P.seatY;
@@ -6429,6 +6650,7 @@ function updateEnv(dt,t){
   sun.position.set(P.x+sunDir.x*140,P.y+sunDir.y*140,P.z+sunDir.z*140);sun.target.position.set(P.x,P.y,P.z);
   if(frameN%GQ.sea===0)updateSea(t);
   if(streamTex)streamTex.offset.y-=dt*0.35;
+  updateWater(dt,t);updateDebris(dt);updateWake(dt,t);
   clouds.forEach(c=>{c.position.x+=c.userData.v*(0.6+3*WEATHER.wind)*dt;if(c.position.x>460)c.position.x=-460;});
   // fire
   const fo=fireOn?1:0;
