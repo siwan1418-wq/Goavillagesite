@@ -6181,9 +6181,15 @@ function bm3Init(){
   ov.addEventListener('pointerup',up);ov.addEventListener('pointercancel',up);
   ov.addEventListener('wheel',e=>{e.preventDefault();bm3.dist=clamp(bm3.dist*Math.exp(e.deltaY*.0012),350,4200);},{passive:false});
 }
+function seaSnap(x,z){
+  const h=hFn(x,z);if(h>=0||h<-1.3)return [x,z];
+  for(let r=4;r<=120;r+=4)for(let i=0;i<16;i++){const a=i/16*6.2832,nx=clamp(x+Math.cos(a)*r,-LIM+6,LIM-6),nz=clamp(z+Math.sin(a)*r,-LIM+6,LIM-6);
+    if(hFn(nx,nz)<-1.4&&Math.hypot(nx-NI.x,nz-NI.z)>=NI.O)return [nx,nz];}
+  return [x,z];
+}
 function mapGo(tx,tz){
   if(Math.hypot(tx-NI.x,tz-NI.z)<NI.O){toast('별빛 섬은 배나 헬기로만 갈 수 있어요 ⛵🚁');return;}
-  teleport(tx,tz);mapsheet.hidden=true;toast('지도에서 고른 곳으로 이동했어요');
+  const q=seaSnap(tx,tz);teleport(q[0],q[1]);mapsheet.hidden=true;toast('지도에서 고른 곳으로 이동했어요');
 }
 function bm3Tap(e){
   const ov=bm3.ov,r=ov.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*ov.width,py=(e.clientY-r.top)/r.height*ov.height;
@@ -6244,7 +6250,7 @@ function drawBigMap(){
 $('mapmode').addEventListener('click',()=>{if(!bm3.ok)return;bm3.on=!bm3.on;drawBigMap();});
 bigmap.addEventListener('click',e=>{const r=bigmap.getBoundingClientRect();const fx=(e.clientX-r.left)/r.width,fz=(e.clientY-r.top)/r.height;
   {const tx=(fx-0.5)*2*MAPR,tz=(fz-0.5)*2*MAPR;if(Math.hypot(tx-NI.x,tz-NI.z)<NI.O){toast('별빛 섬은 배나 헬기로만 갈 수 있어요 ⛵🚁');return;}}
-  teleport((fx-0.5)*2*MAPR,(fz-0.5)*2*MAPR);mapsheet.hidden=true;toast('지도에서 고른 곳으로 이동했어요');});
+  mapGo((fx-0.5)*2*MAPR,(fz-0.5)*2*MAPR);});
 const mmCtx=$('mm').getContext('2d');
 
 // ---------- update loop ----------
