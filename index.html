@@ -324,6 +324,7 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-tap-highlig
 #mapsheet .box{width:min(460px,100%);max-height:100%;overflow-y:auto;background:var(--panel-solid);border:1px solid var(--line);border-radius:22px;padding:16px;box-shadow:var(--shadow);box-sizing:border-box}
 #mapsheet h2{font:22px/1.1 var(--font-display);font-weight:400;margin:0}
 #mapsheet .hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+#bm3{position:relative;display:none;width:100%;aspect-ratio:1/1;border-radius:14px;border:1px solid var(--line);overflow:hidden;background:linear-gradient(#2a6aa8,#0e2a4d);touch-action:none}#bm3 canvas{position:absolute;inset:0;width:100%;height:100%;display:block}#bm3ov{touch-action:none;cursor:grab}#mapsheet .hd .row{display:flex;gap:6px}
 #bigmap{width:100%;aspect-ratio:1/1;border-radius:14px;border:1px solid var(--line);display:block;cursor:crosshair;max-width:100%}
 #places{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 #places .btn{box-shadow:none;min-height:40px;font-size:14px}
@@ -478,10 +479,11 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-tap-highlig
 
     <div id="mapsheet" hidden>
       <div class="box">
-        <div class="hd"><h2>어디로 갈까요?</h2><button class="btn sm" id="mapx" type="button">닫기</button></div>
-        <canvas id="bigmap" width="420" height="420"></canvas>
+        <div class="hd"><h2>어디로 갈까요?</h2><div class="row"><button class="btn sm" id="mapmode" type="button">2D</button><button class="btn sm" id="mapx" type="button">닫기</button></div></div>
+        <div id="bm3"><canvas id="bm3gl"></canvas><canvas id="bm3ov"></canvas></div>
+        <canvas id="bigmap" width="840" height="840"></canvas>
         <div id="places"></div>
-        <p class="note">지도를 누르면 그 자리로 바로 이동해요.</p>
+        <p class="note">3D: 드래그로 돌리기 · 두 손가락/휠로 확대·이동 · 이름이나 땅을 누르면 바로 이동해요.</p>
       </div>
     </div>
 
@@ -6108,15 +6110,138 @@ $('places').appendChild(el('button',{class:'btn',type:'button',onclick:()=>{maps
 function w2m(x,z,w){return [(x/MAPR/2+0.5)*w,(z/MAPR/2+0.5)*w];}
 function drawMap(ctx,w,big){
   ctx.clearRect(0,0,w,w);ctx.imageSmoothingEnabled=true;ctx.drawImage(mapBase,0,0,w,w);
-  const dot=(x,z,r,fill,stroke)=>{const m=w2m(x,z,w);ctx.beginPath();ctx.arc(m[0],m[1],r,0,6.283);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=2;ctx.strokeStyle=stroke;ctx.stroke();}};
-  if(big){ctx.font='600 13px '+getComputedStyle(document.body).getPropertyValue('--font-display');ctx.textAlign='center';
-    PLACES.forEach(p=>{dot(p.x,p.z,4,'#ffffff','#1d2a21');const m=w2m(p.x,p.z,w);ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.55)';ctx.strokeText(p.name,m[0],m[1]-9);ctx.fillStyle='#fff';ctx.fillText(p.name,m[0],m[1]-9);});}
-  if(big){const m=w2m(NI.x,NI.z,w);ctx.lineWidth=3;ctx.strokeStyle='rgba(0,0,0,.55)';ctx.strokeText('별빛 섬 ☕',m[0],m[1]);ctx.fillStyle='#fff';ctx.fillText('별빛 섬 ☕',m[0],m[1]);}
+  const k=big?w/420:1;
+  const dot=(x,z,r,fill,stroke)=>{const m=w2m(x,z,w);ctx.beginPath();ctx.arc(m[0],m[1],r*k,0,6.283);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.lineWidth=2*k;ctx.strokeStyle=stroke;ctx.stroke();}};
+  if(big){
+    ctx.font='600 '+(12*k)+'px '+getComputedStyle(document.body).getPropertyValue('--font-display');ctx.textAlign='center';ctx.textBaseline='middle';
+    const items=PLACES.map(p=>{const m=w2m(p.x,p.z,w);return{name:p.name,x:m[0],y:m[1]};});
+    {const m=w2m(NI.x,NI.z,w);items.push({name:'별빛 섬 ☕',x:m[0],y:m[1],noDot:true});}
+    // 점 먼저 전부 그림
+    items.forEach(it=>{if(!it.noDot)dot(it.x*0+PLACES[items.indexOf(it)].x,PLACES[items.indexOf(it)].z,4,'#ffffff','#1d2a21');});
+    // 라벨 겹침 방지 배치 (가까운 것들이 몰려 있으면 바깥쪽으로 밀어내고 선으로 연결)
+    const placed=[],dots=items.map(it=>({x:it.x,y:it.y}));
+    const hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+    const order=items.slice().sort((a,b)=>{const da=items.filter(o=>Math.hypot(o.x-a.x,o.y-a.y)<40*k).length,db=items.filter(o=>Math.hypot(o.x-b.x,o.y-b.y)<40*k).length;return db-da;});
+    const dirs=[[0,-1],[0,1],[-1,0],[1,0],[-1,-1],[1,-1],[-1,1],[1,1]];
+    order.forEach(it=>{
+      const tw=ctx.measureText(it.name).width+6*k,th=16*k;let best=null;
+      for(let ring=0;ring<7&&!best;ring++){
+        const dist=(it.noDot?0:11*k)+ring*14*k;
+        for(const d of dirs){
+          const cx=it.x+d[0]*(dist+(d[0]?tw/2:0)),cy=it.y+d[1]*(dist+(d[1]?th/2:0))+(d[1]===0&&d[0]!==0?0:0);
+          const r={x:cx-tw/2,y:cy-th/2,w:tw,h:th};
+          if(r.x<2||r.y<2||r.x+r.w>w-2||r.y+r.h>w-2)continue;
+          if(placed.some(p=>hit(r,p)))continue;
+          if(dots.some(q=>q.x>r.x-3*k&&q.x<r.x+r.w+3*k&&q.y>r.y-3*k&&q.y<r.y+r.h+3*k))continue;
+          best={r,cx,cy,ring};break;
+        }
+      }
+      if(!best){const cx=Math.min(w-tw/2-2,Math.max(tw/2+2,it.x)),cy=Math.min(w-th/2-2,Math.max(th/2+2,it.y-11*k));best={r:{x:cx-tw/2,y:cy-th/2,w:tw,h:th},cx,cy,ring:0};}
+      placed.push(best.r);
+      if(best.ring>0&&!it.noDot){ctx.beginPath();ctx.moveTo(it.x,it.y);ctx.lineTo(best.cx,best.cy);ctx.lineWidth=1.5*k;ctx.strokeStyle='rgba(255,255,255,.85)';ctx.stroke();}
+      ctx.lineWidth=3*k;ctx.lineJoin='round';ctx.strokeStyle='rgba(0,0,0,.65)';ctx.strokeText(it.name,best.cx,best.cy);ctx.fillStyle='#fff';ctx.fillText(it.name,best.cx,best.cy);
+    });
+    ctx.textBaseline='alphabetic';
+  }
   dot(CAMP.x,CAMP.z,big?4:3,fireOn?'#ff8a3a':'#777');
   remotes.forEach(r=>dot(r.tx,r.tz,big?5:4,'#7ec28e','#0d1a12'));
   dot(P.x,P.z,big?6:5,'#e0622a','#ffffff');
 }
-function drawBigMap(){drawMap(bigmap.getContext('2d'),bigmap.width,true);}
+
+// ---------- 3D map ----------
+const bm3={on:true,ok:true,raf:0,inited:false,yaw:0,pitch:1.0,dist:2800,tx:0,tz:0,hits:[]};
+function bm3Init(){
+  const gl=$('bm3gl'),ov=$('bm3ov');
+  const ren=new T.WebGLRenderer({canvas:gl,antialias:true,alpha:true});
+  const sc=new T.Scene(),cam=new T.PerspectiveCamera(40,1,5,9000);
+  const N=128,geo=new T.PlaneGeometry(MAPR*2,MAPR*2,N,N);geo.rotateX(-Math.PI/2);
+  const pos=geo.attributes.position;let mx=1;const hs=[];
+  for(let i=0;i<pos.count;i++){const h=Math.max(0,hFn(pos.getX(i),pos.getZ(i)));hs.push(h);if(h>mx)mx=h;}
+  const ex=clamp(170/mx,0.8,4);
+  for(let i=0;i<pos.count;i++)pos.setY(i,hs[i]*ex);
+  geo.computeVertexNormals();
+  const tex=new T.CanvasTexture(mapBase);tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;tex.generateMipmaps=false;
+  const mesh=new T.Mesh(geo,new T.MeshBasicMaterial({map:tex}));sc.add(mesh);
+  Object.assign(bm3,{ren,sc,cam,mesh,ex,ov,gl,rc:new T.Raycaster(),inited:true});
+  const hAt=(x,z)=>Math.max(0,hFn(x,z))*ex;bm3.hAt=hAt;
+  const ptr=new Map();let tap=null,lastD=0,lastM=null;
+  ov.addEventListener('pointerdown',e=>{ov.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    tap=ptr.size===1?{x:e.clientX,y:e.clientY,t:performance.now(),m:false}:null;
+    if(ptr.size===2){const a=[...ptr.values()];lastD=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1;lastM={x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};}});
+  ov.addEventListener('pointermove',e=>{const p=ptr.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+    if(ptr.size===1){if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>6)tap.m=true;if(!tap||tap.m){bm3.yaw-=dx*.008;bm3.pitch=clamp(bm3.pitch+dy*.006,.3,1.5);}}
+    else if(ptr.size===2){const a=[...ptr.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1,m={x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2};
+      bm3.dist=clamp(bm3.dist*lastD/d,350,4200);
+      if(lastM){const sp=bm3.dist*0.0016,cy=Math.cos(bm3.yaw),sy=Math.sin(bm3.yaw),mdx=m.x-lastM.x,mdy=m.y-lastM.y;
+        bm3.tx+=-cy*mdx*sp-sy*mdy*sp;bm3.tz+=sy*mdx*sp-cy*mdy*sp;}
+      lastD=d;lastM=m;}});
+  const up=e=>{if(!ptr.has(e.pointerId))return;ptr.delete(e.pointerId);
+    if(tap&&!tap.m&&ptr.size===0&&e.type==='pointerup'&&performance.now()-tap.t<450)bm3Tap(e);
+    if(ptr.size===0)tap=null;lastD=0;lastM=null;};
+  ov.addEventListener('pointerup',up);ov.addEventListener('pointercancel',up);
+  ov.addEventListener('wheel',e=>{e.preventDefault();bm3.dist=clamp(bm3.dist*Math.exp(e.deltaY*.0012),350,4200);},{passive:false});
+}
+function mapGo(tx,tz){
+  if(Math.hypot(tx-NI.x,tz-NI.z)<NI.O){toast('별빛 섬은 배나 헬기로만 갈 수 있어요 ⛵🚁');return;}
+  teleport(tx,tz);mapsheet.hidden=true;toast('지도에서 고른 곳으로 이동했어요');
+}
+function bm3Tap(e){
+  const ov=bm3.ov,r=ov.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*ov.width,py=(e.clientY-r.top)/r.height*ov.height;
+  for(const h of bm3.hits){if(px>=h.x&&px<=h.x+h.w&&py>=h.y&&py<=h.y+h.h){
+    if(h.ni){toast('별빛 섬은 배나 헬기로만 갈 수 있어요 ⛵🚁');return;}
+    teleport(h.px,h.pz);mapsheet.hidden=true;toast(h.name+'(으)로 이동했어요');return;}}
+  bm3.rc.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-((e.clientY-r.top)/r.height*2-1)},bm3.cam);
+  const it=bm3.rc.intersectObject(bm3.mesh)[0];if(it)mapGo(it.point.x,it.point.z);
+}
+function bm3Frame(){
+  if(mapsheet.hidden||!bm3.on){bm3.raf=0;return;}
+  const {ren,cam,sc,ov,gl}=bm3,css=ov.clientWidth||400,dpr=Math.min(2,window.devicePixelRatio||1),px=Math.round(css*dpr);
+  if(ov.width!==px){ren.setPixelRatio(1);ren.setSize(px,px,false);ov.width=ov.height=px;}
+  bm3.pitch=clamp(bm3.pitch,.3,1.5);
+  const cp=Math.cos(bm3.pitch),d=bm3.dist;
+  cam.position.set(bm3.tx+Math.sin(bm3.yaw)*cp*d,Math.sin(bm3.pitch)*d,bm3.tz+Math.cos(bm3.yaw)*cp*d);
+  cam.lookAt(bm3.tx,0,bm3.tz);cam.updateMatrixWorld();ren.render(sc,cam);
+  // overlay
+  const c=ov.getContext('2d'),W=px,k=W/420,v=new T.Vector3();
+  c.clearRect(0,0,W,W);
+  const proj=(x,z,lift)=>{v.set(x,bm3.hAt(x,z)+(lift||0),z).project(cam);return v.z<1?{x:(v.x*.5+.5)*W,y:(-v.y*.5+.5)*W}:null;};
+  const items=[];
+  PLACES.forEach(p=>{const m=proj(p.x,p.z,6);if(m)items.push({name:p.name,x:m.x,y:m.y,px:p.x,pz:p.z});});
+  {const m=proj(NI.x,NI.z,6);if(m)items.push({name:'별빛 섬 ☕',x:m.x,y:m.y,ni:1,noDot:1});}
+  const dot=(x,y,r,f,st)=>{c.beginPath();c.arc(x,y,r*k,0,6.283);c.fillStyle=f;c.fill();if(st){c.lineWidth=2*k;c.strokeStyle=st;c.stroke();}};
+  items.forEach(it=>{if(!it.noDot)dot(it.x,it.y,4,'#fff','#1d2a21');});
+  c.font='600 '+(12*k)+'px '+getComputedStyle(document.body).getPropertyValue('--font-display');c.textAlign='center';c.textBaseline='middle';
+  const placed=[],hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y,dirs=[[0,-1],[0,1],[-1,0],[1,0],[-1,-1],[1,-1],[-1,1],[1,1]];
+  const crowd=it=>items.filter(o=>Math.hypot(o.x-it.x,o.y-it.y)<40*k).length;
+  bm3.hits=[];
+  items.slice().sort((a,b)=>crowd(b)-crowd(a)).forEach(it=>{
+    const tw=c.measureText(it.name).width+6*k,th=16*k;let best=null;
+    for(let ring=0;ring<8&&!best;ring++){const dist=(it.noDot?0:11*k)+ring*14*k;
+      for(const d of dirs){const cx=it.x+d[0]*(dist+(d[0]?tw/2:0)),cy=it.y+d[1]*(dist+(d[1]?th/2:0)),r={x:cx-tw/2,y:cy-th/2,w:tw,h:th};
+        if(r.x<2||r.y<2||r.x+r.w>W-2||r.y+r.h>W-2)continue;
+        if(placed.some(p=>hit(r,p)))continue;
+        if(items.some(q=>!q.noDot&&q.x>r.x-3*k&&q.x<r.x+r.w+3*k&&q.y>r.y-3*k&&q.y<r.y+r.h+3*k))continue;
+        best={r,cx,cy,ring};break;}}
+    if(!best){const cx=clamp(it.x,tw/2+2,W-tw/2-2),cy=clamp(it.y-11*k,th/2+2,W-th/2-2);best={r:{x:cx-tw/2,y:cy-th/2,w:tw,h:th},cx,cy,ring:0};}
+    placed.push(best.r);bm3.hits.push({...best.r,name:it.name,px:it.px,pz:it.pz,ni:it.ni});
+    if(best.ring>0&&!it.noDot){c.beginPath();c.moveTo(it.x,it.y);c.lineTo(best.cx,best.cy);c.lineWidth=1.5*k;c.strokeStyle='rgba(255,255,255,.85)';c.stroke();}
+    c.lineWidth=3*k;c.lineJoin='round';c.strokeStyle='rgba(0,0,0,.65)';c.strokeText(it.name,best.cx,best.cy);c.fillStyle='#fff';c.fillText(it.name,best.cx,best.cy);});
+  c.textBaseline='alphabetic';
+  {const m=proj(CAMP.x,CAMP.z,4);if(m)dot(m.x,m.y,4,fireOn?'#ff8a3a':'#777');}
+  remotes.forEach(r=>{const m=proj(r.tx,r.tz,4);if(m)dot(m.x,m.y,5,'#7ec28e','#0d1a12');});
+  {const m=proj(P.x,P.z,10);if(m)dot(m.x,m.y,7,'#e0622a','#fff');}
+  bm3.raf=requestAnimationFrame(bm3Frame);
+}
+function bm3Start(){
+  try{if(!bm3.inited)bm3Init();}catch(e){bm3.on=false;bm3.ok=false;console.warn('3D map failed',e);drawBigMap();return;}
+  bm3.tx=P.x;bm3.tz=P.z;
+  if(!bm3.raf)bm3.raf=requestAnimationFrame(bm3Frame);
+}
+function drawBigMap(){
+  if(bm3.on){$('bm3').style.display='block';bigmap.style.display='none';$('mapmode').textContent='2D';bm3Start();}
+  else{$('bm3').style.display='none';bigmap.style.display='block';$('mapmode').textContent='3D';drawMap(bigmap.getContext('2d'),bigmap.width,true);}
+}
+$('mapmode').addEventListener('click',()=>{if(!bm3.ok)return;bm3.on=!bm3.on;drawBigMap();});
 bigmap.addEventListener('click',e=>{const r=bigmap.getBoundingClientRect();const fx=(e.clientX-r.left)/r.width,fz=(e.clientY-r.top)/r.height;
   {const tx=(fx-0.5)*2*MAPR,tz=(fz-0.5)*2*MAPR;if(Math.hypot(tx-NI.x,tz-NI.z)<NI.O){toast('별빛 섬은 배나 헬기로만 갈 수 있어요 ⛵🚁');return;}}
   teleport((fx-0.5)*2*MAPR,(fz-0.5)*2*MAPR);mapsheet.hidden=true;toast('지도에서 고른 곳으로 이동했어요');});
