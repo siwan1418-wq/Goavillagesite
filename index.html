@@ -4736,6 +4736,7 @@ setInterval(async()=>{
   }catch(e){crSilent=false;}
 },20000);
 function explode(x,y,z,o){
+  const nowE=performance.now();window.EXPL_T=(window.EXPL_T||[]).filter(t=>nowE-t<4000);window.EXPL_T.push(nowE);const lite=window.EXPL_T.length>3;
   const safe=o.kind==='rpg';   // RPG는 호신용: 연기·소리·화면 효과만, 실제 피해 없음
   const R=o.R,rnd=mulberry32(((Math.floor(x*3)*73856093)^(Math.floor(y*3)*19349663)^(Math.floor(z*3)*83492791))>>>0);
   const wet=hFn(x,z)<0.3,fy=wet?0.6:Math.max(y,terrainH(x,z))+0.5;
@@ -4743,10 +4744,10 @@ function explode(x,y,z,o){
   const sp=new T.Mesh(new T.SphereGeometry(1,14,10),new T.MeshBasicMaterial({color:0xffa040,transparent:true,opacity:0.9}));sp.position.set(x,fy,z);world.add(sp);
   const rg=new T.Mesh(new T.RingGeometry(0.8,1.2,32),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.7,side:T.DoubleSide,depthWrite:false}));rg.rotation.x=-Math.PI/2;rg.position.set(x,fy-0.3,z);world.add(rg);
   SLB_FX.push({sp,rg,t:0,S:R/15,d:0});
-  burst(x,fy,z,['#ff7a1a','#ffd27a','#ffffff','#555555'],Math.min(60,20+R*2),6+R*0.35);
-  burst(x,fy+1,z,['#3a3a3a','#555555','#777777'],Math.min(40,10+R),3+R*0.25);
-  shockDebris(x,fy,z,R);spawnDebris(x,fy,z,R,wet);
-  if(!wet)burst(x,fy,z,['#a89878','#8a7a62'],Math.min(40,12+R),2+R*0.3);
+  if(!lite){burst(x,fy,z,['#ff7a1a','#ffd27a','#ffffff','#555555'],Math.min(30,12+R),6+R*0.35);
+  burst(x,fy+1,z,['#3a3a3a','#555555','#777777'],Math.min(20,6+R*0.5),3+R*0.25);
+  shockDebris(x,fy,z,R);spawnDebris(x,fy,z,R,wet);}
+  if(!wet&&!lite)burst(x,fy,z,['#a89878','#8a7a62'],Math.min(40,12+R),2+R*0.3);
   // placed blocks: everything inside the radius breaks (edges break less); TNT in range chains
   let mine=0,cnt=0;const r=Math.ceil(R),cx0=Math.floor(x),cy0=Math.floor(y),cz0=Math.floor(z);
   if(!safe&&vox.size)for(let ax=cx0-r;ax<=cx0+r;ax++)for(let ay=cy0-r;ay<=cy0+r;ay++){
@@ -4771,7 +4772,7 @@ function explode(x,y,z,o){
     else if(rnd()<0.7)igniteTree(t);
   }
   // ground crater
-  if(!wet&&!safe)craterNet(x,z,o.cr||R*1.2,o.depth||R*0.3);
+  if(!wet&&!safe&&!lite)craterNet(x,z,o.cr||R*1.2,o.depth||R*0.3);
   // animals
   for(const f of FAUNA){if(!f.alive)continue;const g=f.g.position;if(Math.hypot(g.x-x,g.z-z)<R*1.3){f.alive=false;f.dead=0;f.vy=0;burst(g.x,g.y+0.4,g.z,['#8a3a3a','#6b4a2f'],8,4);if(!f.sp.fly)f.g.rotation.z=1.5;}}
   // me: shake, flash, knock-back, PvP damage
@@ -6692,7 +6693,9 @@ function updatePlayer(dt){
   if(window.GoaArcade&&GoaArcade._open){keys.clear();}
   if(P.ride){rideStep(dt);me.av.state.anim='sit';me.av.state.speed=0;me.av.group.position.set(P.x,P.y-0.25,P.z);me.av.group.rotation.y=P.ry;keys.clear();return;}
   if(DR.on){droneStep(dt);return;}
-  if(P.car){(P.car===RIDE?rideStep:P.car===HELI?heliStep:P.car===PLN?planeStep:P.car===BOAT?boatStep:carStep)(dt);return;}
+  if(P.car){const fn=(P.car===RIDE?rideStep:P.car===HELI?heliStep:P.car===PLN?planeStep:P.car===BOAT?boatStep:carStep);
+    let n=1;if(P.car!==RIDE&&P.car!==HELI&&P.car!==PLN){const sp=Math.hypot(P.car.vx||0,P.car.vz||0);n=clamp(Math.ceil(sp*dt/0.7),1,4);}
+    for(let i=0;i<n;i++)fn(dt/n);return;}
   let ix=0,iy=0;
   if(!chatOpen){
     if(keys.has('a')||keys.has('arrowleft'))ix-=1;if(keys.has('d')||keys.has('arrowright'))ix+=1;
@@ -8121,7 +8124,7 @@ function ropeBoard(){const t=ropeTarget();if(!t)return;const seat=seatFree(t.r.p
   const g=t.r.av.group.position;
   RIDE.seat=seat;RIDE.pi=t.r.pi;RIDE.on=true;RIDE.peer=t.id;RIDE.dist=cam.dist;cam.dist=Math.max(cam.dist,14);P.car=RIDE;P.emote=null;
   RIDE.cl={dx:P.x-g.x,dy:P.y-g.y,dz:P.z-g.z,t:0};toast('🪢 로프를 타고 올라가요… '+t.r.name+'님의 헬기');}
-function rideTarget(){let best=null,bd=7;if(P.car)return null;remotes.forEach((r,id)=>{if(!r.car||!r.init)return;const d=r.car.position.distanceTo(me.av.group.position);if(d<bd){bd=d;best={r,id};}});return best;}
+function rideTarget(){let best=null,bd=7;if(P.car)return null;remotes.forEach((r,id)=>{if(!r.car||!r.init)return;if(!(r.carK==='heli'||r.carK==='plane'||BOATS[r.carK]))return;const d=r.car.position.distanceTo(me.av.group.position);if(d<bd){bd=d;best={r,id};}});return best;}
 function rideEnter(){const t=rideTarget();if(!t||mode!=='play'||JAIL.in||PV.on||UG.on||P.swim||P.work)return;
   const seat=seatFree(t.r.pi,t.r.carK);if(seat<0){toast('자리가 꽉 찼어요');return;}RIDE.seat=seat;RIDE.pi=t.r.pi;RIDE.on=true;RIDE.peer=t.id;RIDE.dist=cam.dist;cam.dist=Math.max(cam.dist,14);P.car=RIDE;P.emote=null;toast(t.r.name+'님의 탈것에 탔어요 · E 내리기 · G 총');}
 function rideExit(force){if(!RIDE.on)return;const r=remotes.get(RIDE.peer),g=groundAt(P.x,P.z,P.y);
@@ -8132,7 +8135,7 @@ function rideStep(dt){const r=remotes.get(RIDE.peer);if(!r||!r.car){rideExit(tru
   let clash=false;remotes.forEach(o=>{if(o.rd===RIDE.pi&&o.se===RIDE.seat&&o.pi<PV.id)clash=true;});if(clash){const n=seatFree(RIDE.pi,r.carK);if(n<0){rideExit(true);return;}RIDE.seat=n;}
   const q=seatPos(g,a,r.carK,RIDE.seat);P.x=q.x;P.y=q.y;P.z=q.z;
   if(RIDE.cl){const c=RIDE.cl;c.t+=dt/3.2;const u=Math.min(1,c.t),e=u*u*(3-2*u);P.x=(g.x+c.dx)*(1-e)+q.x*e;P.y=(g.y+c.dy)*(1-e)+q.y*e;P.z=(g.z+c.dz)*(1-e)+q.z*e;if(u>=1)RIDE.cl=null;}P.ry=a;P.vx=P.vz=P.vy=0;P.grounded=true;P.swim=false;jumpReq=false;
-  me.av.state.anim=RIDE.cl?'idle':'sit';me.av.state.speed=0;me.av.group.position.set(P.x,P.y,P.z);me.av.group.rotation.set(0,a,0);me.av.group.visible=r.carK!=='plane';
+  me.av.state.anim=RIDE.cl?'idle':'sit';me.av.state.speed=0;me.av.group.position.set(P.x,P.y,P.z);me.av.group.rotation.set(0,a,0);me.av.group.visible=r.carK!=='plane'&&r.carK!=='heli';
   cam.tx=P.x;cam.ty=P.y+1.2;cam.tz=P.z;}
 function rideSetup(){interacts.push({get x(){return ropeTarget()?P.x:1e9;},get z(){return P.z;},r:3,label:()=>'🪢 로프 잡고 헬기에 오르기',act:ropeBoard});
   interacts.push({get x(){const t=rideTarget();return t?P.x:1e9;},get z(){return P.z;},r:2,label:()=>{const t=rideTarget();return '🧍 '+(t?t.r.name:'')+'님 탈것에 타기';},act:rideEnter});}
@@ -8273,7 +8276,7 @@ function netFx(dt){
     // 동승자는 좌석에 고정
     if(r.rd){let d=null,k=null,a=0;if(r.rd===PV.id){d=me.av.group.position;a=P.ry;k=P.car===HELI?'heli':P.car===PLN?'plane':P.car===BOAT?BOAT.k:P.car?CAR.k:null;if(P.car===HELI)d=HELI.obj.position;}
       else remotes.forEach(o=>{if(o.pi===r.rd&&o.car){d=o.av.group.position;a=o.av.group.rotation.y;k=o.carK;}});
-      if(k){const q=seatPos(d,a,k,r.se);g.position.set(q.x,q.y,q.z);g.rotation.set(0,a,0);g.visible=k!=='plane';r.av.state.anim='sit';n.seated=true;}}
+      if(k){const q=seatPos(d,a,k,r.se);g.position.set(q.x,q.y,q.z);g.rotation.set(0,a,0);g.visible=k!=='plane'&&k!=='heli';r.av.state.anim='sit';n.seated=true;}}
     else if(n.seated){g.visible=true;n.seated=false;}
     // 드론과 리모컨
     if(r.dr){const v=r.dr.split(',').map(Number);if(!n.d){n.d={};droneLoad(n.d);n.d.obj.visible=true;n.d.obj.position.set(v[0],v[1],v[2]);n.pad=makePad();}
@@ -8685,6 +8688,7 @@ function frame(now){
   me.av.group.visible=mode!=='login'&&!(mode==='play'&&viewMode===2)&&!(P.car===BOAT&&BOATS[BOAT.k].sub)&&P.car!==PLN;
   if(mode==='play'&&!FLY.on)updatePlayer(dt);else if(mode==='play'){P.vx=P.vz=0;}else{me.av.state.anim='idle';me.av.state.speed=0;me.av.group.position.set(P.x,P.y,P.z);me.av.group.rotation.y=0;}
   updateRemotes(dt);
+  if(RIDE.on&&P.car===RIDE){try{rideStep(0);}catch(e){}}
   poseAvatar(me.av,dt,tAcc);netFx(dt);remotes.forEach(r=>poseAvatar(r.av,dt,tAcc));npcs.forEach(n=>poseAvatar(n.av,dt,tAcc));
   if(voxDirty)rebuildBlocks();
   updateFarm();updateCursor();updateMine(dt);updateWorld2(dt);updateWorld3(dt);try{policeTick(dt);}catch(e){console.warn('police',e);}
