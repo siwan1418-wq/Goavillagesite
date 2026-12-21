@@ -4494,7 +4494,7 @@ function makeCrater(x,z,rad,depth){
     const vx=c*st-SIZE/2,vz=r*st-SIZE/2,d=Math.hypot(vx-x,vz-z);if(d>=rad)continue;
     if(zoneT(vx,vz)>0||cityT(vx,vz)>0||NI_PROT(vx,vz))continue;
     const i=r*W+c,h=TERR_H[i];if(h<0.35)continue;
-    const u=1-(d/rad)*(d/rad),flo=hFn(vx,vz)<4?-2.5:0.2,nh=Math.max(flo,h-depth*u);
+    const u=1-(d/rad)*(d/rad),flo=1.7,nh=Math.min(h,Math.max(flo,h-depth*u));
     if(nh<cMin)cMin=nh;
     TERR_H[i]=nh;pos.setY(i,nh);CRM[i]=1;any=true;
     const k=Math.pow(Math.max(0,1-d/rad),0.6)*0.85;
@@ -4735,6 +4735,7 @@ setInterval(async()=>{
   }catch(e){crSilent=false;}
 },20000);
 function explode(x,y,z,o){
+  const safe=o.kind==='rpg';   // RPG는 호신용: 연기·소리·화면 효과만, 실제 피해 없음
   const R=o.R,rnd=mulberry32(((Math.floor(x*3)*73856093)^(Math.floor(y*3)*19349663)^(Math.floor(z*3)*83492791))>>>0);
   const wet=hFn(x,z)<0.3,fy=wet?0.6:Math.max(y,terrainH(x,z))+0.5;
   // fireball + shockwave ring + debris
@@ -4747,7 +4748,7 @@ function explode(x,y,z,o){
   if(!wet)burst(x,fy,z,['#a89878','#8a7a62'],Math.min(40,12+R),2+R*0.3);
   // placed blocks: everything inside the radius breaks (edges break less); TNT in range chains
   let mine=0,cnt=0;const r=Math.ceil(R),cx0=Math.floor(x),cy0=Math.floor(y),cz0=Math.floor(z);
-  if(vox.size)for(let ax=cx0-r;ax<=cx0+r;ax++)for(let ay=cy0-r;ay<=cy0+r;ay++){
+  if(!safe&&vox.size)for(let ax=cx0-r;ax<=cx0+r;ax++)for(let ay=cy0-r;ay<=cy0+r;ay++){
     if(ay<VY0||ay>=VY0+VYN)continue;
     for(let az=cz0-r;az<=cz0+r;az++){
       const v=vox.get(vkey(ax,ay,az));if(!v)continue;
@@ -4769,7 +4770,7 @@ function explode(x,y,z,o){
     else if(rnd()<0.7)igniteTree(t);
   }
   // ground crater
-  if(!wet)craterNet(x,z,o.cr||R*1.2,o.depth||R*0.3);
+  if(!wet&&!safe)craterNet(x,z,o.cr||R*1.2,o.depth||R*0.3);
   // animals
   for(const f of FAUNA){if(!f.alive)continue;const g=f.g.position;if(Math.hypot(g.x-x,g.z-z)<R*1.3){f.alive=false;f.dead=0;f.vy=0;burst(g.x,g.y+0.4,g.z,['#8a3a3a','#6b4a2f'],8,4);if(!f.sp.fly)f.g.rotation.z=1.5;}}
   // me: shake, flash, knock-back, PvP damage
@@ -7084,7 +7085,7 @@ function applyWeather(dt){
   sun.intensity*=SL.sun*(1-dark);hemi.intensity*=1-dark*0.27;
   TMPC.setHex(SL.sunCol);sun.color.lerp(TMPC,0.35);
   scene.fog.color.lerp(GREY,0.45*wet);
-  const w0=Math.max(r,sn*0.7);let fn=lerp(120,40,w0),ff=lerp(640,300,w0);
+  const w0=Math.max(r,sn*0.7);let fn=lerp(280,60,w0),ff=lerp(1000,420,w0);
   if(false&&fg>0.002){fn=lerp(fn,35,fg);ff=lerp(ff,260+60*(1-fg),fg);TMPC.copy(FOGC).multiplyScalar(1-0.65*nightness);scene.fog.color.lerp(TMPC,Math.min(1,fg*1.1));}
   scene.fog.near=fn;scene.fog.far=ff;
   const sky=1-Math.max(r,cl*0.8,fg,sn);stars.material.opacity*=Math.max(0,sky);
@@ -7111,9 +7112,9 @@ function applyWeather(dt){
   w.wet=Math.max(0,Math.min(1,(w.wet||0)+(r>0.1?r*dt*0.015:-dt*0.004)));
   // 쌓인 눈 + 계절 색
   if(sn>0.1)w.cover=Math.min(1,w.cover+sn*dt*0.012);else w.cover=Math.max(ssn==='winter'?0.22:0,w.cover-dt*(ssn==='winter'?0.002:0.02)-r*dt*0.01);
-  const tc=terrain.material,wk=1-0.32*(w.wet||0);tc.color.setRGB(SL.col[0]*wk,SL.col[1]*wk,SL.col[2]*wk);const cv=w.cover*0.42*(1-0.7*nightness);tc.emissive.setRGB(cv,cv,cv*1.03);
+  const tc=terrain.material,wk=1-0.32*(w.wet||0);tc.color.setRGB(SL.col[0]*wk,SL.col[1]*wk,SL.col[2]*wk);const cv=w.cover*0.3*(1-0.7*nightness);tc.emissive.setRGB(cv,cv,cv*1.03);
   if(!TREEM){TREEM=[];scene.traverse(o=>{if(o.isInstancedMesh&&o.userData.tree===1&&o.material)TREEM.push(o.material);});}
-  for(const m of TREEM){m.color.setRGB(SL.col[0]*wk,SL.col[1]*wk,SL.col[2]*wk);const e=w.cover*0.22*(1-0.7*nightness);m.emissive.setRGB(e,e,e);}
+  for(const m of TREEM){m.color.setRGB(SL.col[0]*wk,SL.col[1]*wk,SL.col[2]*wk);const e=w.cover*0.12*(1-0.7*nightness);m.emissive.setRGB(e,e,e);}
   seasonParticles(dt,tAcc,w,ssn);
 }
 function updateLabels(){
