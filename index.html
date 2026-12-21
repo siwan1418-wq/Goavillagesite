@@ -7111,10 +7111,10 @@ function applyWeather(dt){
   // 젖은 땅: 비가 오래 오면 땅·나무가 짙어지고 해가 나면 서서히 말라요
   w.wet=Math.max(0,Math.min(1,(w.wet||0)+(r>0.1?r*dt*0.015:-dt*0.004)));
   // 쌓인 눈 + 계절 색
-  if(sn>0.1)w.cover=Math.min(1,w.cover+sn*dt*0.012);else w.cover=Math.max(ssn==='winter'?0.22:0,w.cover-dt*(ssn==='winter'?0.002:0.02)-r*dt*0.01);
-  const tc=terrain.material,wk=1-0.32*(w.wet||0);tc.color.setRGB(SL.col[0]*wk,SL.col[1]*wk,SL.col[2]*wk);const cv=w.cover*0.3*(1-0.7*nightness);tc.emissive.setRGB(cv,cv,cv*1.03);
+  if(sn>0.1)w.cover=Math.min(1,w.cover+sn*dt*0.012);else w.cover=Math.max(0,w.cover-dt*0.02-r*dt*0.01);
+  const tc=terrain.material,wk=1-0.32*(w.wet||0);tc.color.setRGB(SL.col[0]*wk,SL.col[1]*wk,SL.col[2]*wk);const cv=w.cover*0.12*(1-0.7*nightness);tc.emissive.setRGB(cv,cv,cv*1.03);
   if(!TREEM){TREEM=[];scene.traverse(o=>{if(o.isInstancedMesh&&o.userData.tree===1&&o.material)TREEM.push(o.material);});}
-  for(const m of TREEM){m.color.setRGB(SL.col[0]*wk,SL.col[1]*wk,SL.col[2]*wk);const e=w.cover*0.12*(1-0.7*nightness);m.emissive.setRGB(e,e,e);}
+  for(const m of TREEM){m.color.setRGB(SL.col[0]*wk,SL.col[1]*wk,SL.col[2]*wk);const e=w.cover*0.06*(1-0.7*nightness);m.emissive.setRGB(e,e,e);}
   seasonParticles(dt,tAcc,w,ssn);
 }
 function updateLabels(){
