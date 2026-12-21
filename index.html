@@ -4594,7 +4594,7 @@ function craterWater(x,z,rad,minH){
       }
       if(ch)streamGeo.attributes.position.needsUpdate=true;
     }
-    if(!crSilent)waterWindow(x,z);
+    // 물 시뮬레이션(홍수) 끔: 구덩이 근처 하천에서 물이 끝없이 퍼지는 문제
   }catch(e){console.warn('crater water',e);}
 }
 // ---------- 폭발 파편: 포물선·회전·지면 튕김·물 튀김·연기 꼬리 ----------
