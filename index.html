@@ -3918,8 +3918,8 @@ const GUNS={
 };
 const GUN_KEYS=Object.keys(GUNS);
 let curGun='gun';
-function ownedGuns(){return GUN_KEYS.filter(k=>itemN(k)>0);}
-function curGunOk(){if(itemN(curGun)>0)return curGun;const o=ownedGuns();if(o.length)curGun=o[0];return o[0]||null;}
+function ownedGuns(){return GUN_KEYS.filter(k=>k!=='rpg'&&itemN(k)>0);}
+function curGunOk(){if(curGun!=='rpg'&&itemN(curGun)>0)return curGun;const o=ownedGuns();if(o.length)curGun=o[0];return o[0]||null;}
 function GUN_IDX(){if(!gunOn)return 0;const k=curGunOk();return k?GUN_KEYS.indexOf(k)+1:1;}
 function swapGun(){
   const o=ownedGuns();if(o.length<2){toast(o.length?'총이 하나뿐이에요. 상점에서 더 사 보세요':'총이 없어요');return;}
@@ -5769,12 +5769,9 @@ function openShop(){
     b.append(el('p',{class:'note2',text:'사냥 용품 — 사냥 모드에서 새와 동물을 쏴서 잡고, 모닥불에서 구워 먹어요'}));
     b.append(el('div',{class:'row2'},el('div',{class:'sw2',style:'background:#555'}),el('div',{class:'gr'},el('b',{text:'사냥총'}),el('small',{text:ITEMS.gun.p+' 코인 · '+(itemN('gun')?'보유 중':'미보유')})),
       el('button',{class:'btn mini',type:'button',onclick:()=>buyItem('gun',1,ITEMS.gun.p)},'사기')));
-    [['pistol','#3a3a40','빠르게 쏘는 가벼운 총'],['rpg','#3a3f33','로켓 발사 · 큰 폭발 (로켓탄 필요)'],['smg','#2a2a2e','연사가 매우 빠름'],['shotgun','#7a4a2a','가까이서 강력 (6발 산탄)'],['sniper','#2f3a2a','멀리서 한 방 (90 피해)']].forEach(([k,c,d])=>{
+    [['pistol','#3a3a40','빠르게 쏘는 가벼운 총'],['smg','#2a2a2e','연사가 매우 빠름'],['shotgun','#7a4a2a','가까이서 강력 (6발 산탄)'],['sniper','#2f3a2a','멀리서 한 방 (90 피해)']].forEach(([k,c,d])=>{
       b.append(el('div',{class:'row2'},el('div',{class:'sw2',style:'background:'+c}),el('div',{class:'gr'},el('b',{text:GUNS[k].n}),el('small',{text:ITEMS[k].p+' 코인 · '+d+(itemN(k)?' · 보유 중':'')})),
         el('button',{class:'btn mini',type:'button',onclick:()=>buyItem(k,1,ITEMS[k].p)},'사기')));});
-    b.append(el('div',{class:'row2'},el('div',{class:'sw2',style:'background:#7a5a2a'}),el('div',{class:'gr'},el('b',{text:'RPG 로켓탄'}),el('small',{text:'발당 '+ITEMS.rocket.p+' 코인 · 보유 '+itemN('rocket')+'발'})),
-      el('button',{class:'btn mini',type:'button',onclick:()=>buyItem('rocket',1,ITEMS.rocket.p)},'1발'),
-      el('button',{class:'btn mini',type:'button',onclick:()=>buyItem('rocket',5,ITEMS.rocket.p*5-20)},'5발')));
     b.append(el('p',{class:'note2',text:'🚗 자동차는 오락실 거리의 자동차 대리점에서 팔아요 (지도 → 자동차 대리점)'}));
     b.append(el('div',{class:'row2'},el('div',{class:'sw2',style:'background:#c9a227'}),el('div',{class:'gr'},el('b',{text:'탄환'}),el('small',{text:'발당 '+ITEMS.ammo.p+' 코인 · 보유 '+itemN('ammo')+'발'})),
       el('button',{class:'btn mini',type:'button',onclick:()=>buyItem('ammo',10,50)},'10발'),
@@ -8919,6 +8916,7 @@ function rkRemoteBoom(id,x,y,z){
 }
 // ---- 발사 (내 화면) ----
 function fireRpg(G){
+  return;   // RPG 삭제
   if(PV.on||(typeof FF!=='undefined'&&FF.on)){toast('배틀 아레나에서는 RPG를 쓸 수 없어요');return;}
   if(!itemN('rocket')){toast('로켓탄이 없어요. 상점에서 사세요 (발당 '+ITEMS.rocket.p+' 코인)');return;}
   if(RK.filter(r=>r.own).length>=3)return;
@@ -8946,6 +8944,7 @@ function fireRpg(G){
 }
 // ---- 남의 로켓 (네트워크) ----
 function rkNetFire(d){
+  return;   // RPG 삭제
   if(![d.x,d.y,d.z,d.vx,d.vy,d.vz].every(Number.isFinite)||typeof d.i!=='string'||d.i.length>40)return;
   if(Math.abs(d.x)>1500||Math.abs(d.z)>1500||Math.abs(d.y)>400||RK.length>24)return;
   if(RDONE.has(d.i)||RK.some(r=>r.id===d.i))return;
