@@ -1126,11 +1126,11 @@ const canvas=$('gl');
 let renderer;
 const GQ={lv:'high',sea:2,fa:170,sl:430};
 try{const sv=localStorage.getItem('goaGfx');GQ.lv=(sv==='low'||sv==='mid'||sv==='high')?sv:(COARSE?'mid':'high');}catch(e){GQ.lv=COARSE?'mid':'high';}
-try{renderer=new T.WebGLRenderer({canvas,antialias:!COARSE&&GQ.lv!=='low',powerPreference:'high-performance'});}
+try{renderer=new T.WebGLRenderer({canvas,antialias:GQ.lv!=='low',powerPreference:'high-performance'});}
 catch(e){loadmsg.textContent='이 브라우저에서는 3D 화면을 켤 수 없어요.';return;}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,COARSE?1.6:2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
-try{renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.3;}catch(e){}
+try{renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;}catch(e){}
 const scene=new T.Scene();
 const camera=new T.PerspectiveCamera(58,1,0.3,1600);
 scene.fog=new T.Fog(0xcfe8f5,120,640);
@@ -1138,12 +1138,12 @@ const hemi=new T.HemisphereLight(0xcfe8ff,0x6b7a4a,0.75);scene.add(hemi);
 const sun=new T.DirectionalLight(0xfff3d6,1.05);sun.castShadow=true;
 sun.shadow.mapSize.set(COARSE?1024:2048,COARSE?1024:2048);
 {const sc=sun.shadow.camera;sc.left=-50;sc.right=50;sc.top=50;sc.bottom=-50;sc.near=10;sc.far=360;}
-sun.shadow.bias=-0.0005;sun.shadow.normalBias=0.35;
+sun.shadow.bias=-0.0003;sun.shadow.normalBias=0.2;
 scene.add(sun);scene.add(sun.target);
 function applyGfx(lv,save){
   GQ.lv=lv;const dpr=window.devicePixelRatio||1;
-  const pr=lv==='low'?Math.min(dpr,0.7):lv==='mid'?Math.min(dpr,COARSE?1.0:1.25):Math.min(dpr,COARSE?1.6:2);
-  renderer.setPixelRatio(pr);
+  const pr=lv==='low'?Math.min(dpr,0.7):lv==='mid'?Math.min(dpr,COARSE?1.5:1.5):Math.min(dpr,COARSE?2:2);
+  renderer.setPixelRatio(pr);GQ.base=pr;GQ.cur=pr;
   const sm=lv==='low'?0:lv==='mid'?1024:(COARSE?1024:2048),sc=sun.shadow.camera;
   renderer.shadowMap.enabled=sm>0;sun.castShadow=sm>0;
   if(sm){sun.shadow.mapSize.set(sm,sm);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}const e=lv==='mid'?36:50;sc.left=-e;sc.right=e;sc.top=e;sc.bottom=-e;sc.updateProjectionMatrix();}
@@ -1298,19 +1298,20 @@ function addTrees(){
     const t={x,z,y:h-0.12,s:0.8+rnd()*0.75,r:rnd()*6.28,c:rnd()};
     if(h>16||g>0.56)pines.push(t);else broad.push(t);
   }
+  const trunk=new T.CylinderGeometry(0.2,0.3,2.6,6);
   const dummy=new T.Object3D(),col=new T.Color();
   const mk=(geo,mat,list,colorFn)=>{
-    const im=new T.InstancedMesh(geo,mat,list.length);im.frustumCulled=false;im.castShadow=true;im.receiveShadow=true;im.userData.tree=1;
+    const im=new T.InstancedMesh(geo,mat,list.length);im.frustumCulled=false;im.castShadow=true;im.receiveShadow=true;im.userData.tree=geo===trunk?2:1;
     list.forEach((t,i)=>{dummy.position.set(t.x,t.y,t.z);dummy.rotation.set(0,t.r,0);dummy.scale.setScalar(t.s);dummy.updateMatrix();im.setMatrixAt(i,dummy.matrix);if(colorFn)im.setColorAt(i,colorFn(t));});
     im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;world.add(im);return im;};
   const lm=()=>new T.MeshLambertMaterial({color:0xffffff,flatShading:true});
   const pineCol=t=>col.set(t.c<0.1?'#4d7a3a':t.c<0.5?'#2f6b3a':'#3a7a45').offsetHSL((t.c-0.5)*0.03,0,(t.c-0.5)*0.06).clone();
   const broadCol=t=>col.set(t.c<0.22?'#d9742b':t.c<0.32?'#c8472b':t.c<0.42?'#e0a63a':t.c<0.7?'#5aa04a':'#78b04f').offsetHSL(0,0,(t.c-0.5)*0.05).clone();
-  const trunk=new T.CylinderGeometry(0.2,0.3,2.6,6);trunk.translate(0,1.3,0);
+  trunk.translate(0,1.3,0);
   const pineMeshes=[],broadMeshes=[];
-  pineMeshes.push(mk(trunk,M('#6b4a2f'),pines,null));
+  pineMeshes.push(mk(trunk,new T.MeshLambertMaterial({color:'#6b4a2f',flatShading:true}),pines,null));
   [[2.0,2.7,3.0],[1.55,2.3,4.5],[1.05,2.0,5.8]].forEach(a=>{const c=new T.ConeGeometry(a[0],a[1],7);c.translate(0,a[2],0);pineMeshes.push(mk(c,lm(),pines,pineCol));});
-  broadMeshes.push(mk(trunk,M('#7a5535'),broad,null));
+  broadMeshes.push(mk(trunk,new T.MeshLambertMaterial({color:'#7a5535',flatShading:true}),broad,null));
   const b1=new T.IcosahedronGeometry(1.9,1);b1.scale(1,0.9,1);b1.translate(0,4.0,0);
   const b2=new T.IcosahedronGeometry(1.3,1);b2.translate(0.9,3.1,0.5);
   broadMeshes.push(mk(b1,lm(),broad,broadCol));broadMeshes.push(mk(b2,lm(),broad,broadCol));
@@ -7000,7 +7001,7 @@ function wxTargets(){
   else if(type==='rain'){Tg.rain=0.3+0.7*inten;Tg.cloud=0.85;Tg.wind+=0.15*inten;}
   else if(type==='storm'){Tg.rain=0.9+0.1*inten;Tg.storm=1;Tg.cloud=1;Tg.wind=0.75+0.25*inten;}
   else if(type==='snow'){Tg.snow=0.3+0.7*inten;Tg.cloud=0.85;Tg.wind+=0.08+(inten>0.8?0.35:0.1);}
-  else if(type==='fog'){Tg.fog=0.4+0.6*inten;Tg.cloud=0.6;Tg.wind*=0.4;}
+  else if(type==='fog'){Tg.cloud=0.4;}
   Tg.wind=clamp(Tg.wind,0,1);
   if(real){Tg.wind=clamp(real.ws/45,0.03,1);if(type==='clear'||type==='cloudy')Tg.cloud=clamp(real.cl/100,0.05,0.95);}
   return {type,ssn,Tg,inten,real};
@@ -7084,7 +7085,7 @@ function applyWeather(dt){
   TMPC.setHex(SL.sunCol);sun.color.lerp(TMPC,0.35);
   scene.fog.color.lerp(GREY,0.45*wet);
   const w0=Math.max(r,sn*0.7);let fn=lerp(120,40,w0),ff=lerp(640,300,w0);
-  if(fg>0.002){fn=lerp(fn,5,fg);ff=lerp(ff,90+60*(1-fg),fg);TMPC.copy(FOGC).multiplyScalar(1-0.65*nightness);scene.fog.color.lerp(TMPC,Math.min(1,fg*1.1));}
+  if(false&&fg>0.002){fn=lerp(fn,35,fg);ff=lerp(ff,260+60*(1-fg),fg);TMPC.copy(FOGC).multiplyScalar(1-0.65*nightness);scene.fog.color.lerp(TMPC,Math.min(1,fg*1.1));}
   scene.fog.near=fn;scene.fog.far=ff;
   const sky=1-Math.max(r,cl*0.8,fg,sn);stars.material.opacity*=Math.max(0,sky);
   const vis=1-0.9*Math.max(cl,r,fg,sn);sunDisc.material.opacity*=vis;moonDisc.material.opacity*=vis;
@@ -7111,7 +7112,7 @@ function applyWeather(dt){
   // 쌓인 눈 + 계절 색
   if(sn>0.1)w.cover=Math.min(1,w.cover+sn*dt*0.012);else w.cover=Math.max(ssn==='winter'?0.22:0,w.cover-dt*(ssn==='winter'?0.002:0.02)-r*dt*0.01);
   const tc=terrain.material,wk=1-0.32*(w.wet||0);tc.color.setRGB(SL.col[0]*wk,SL.col[1]*wk,SL.col[2]*wk);const cv=w.cover*0.42*(1-0.7*nightness);tc.emissive.setRGB(cv,cv,cv*1.03);
-  if(!TREEM){TREEM=[];scene.traverse(o=>{if(o.isInstancedMesh&&o.userData.tree&&o.material)TREEM.push(o.material);});}
+  if(!TREEM){TREEM=[];scene.traverse(o=>{if(o.isInstancedMesh&&o.userData.tree===1&&o.material)TREEM.push(o.material);});}
   for(const m of TREEM){m.color.setRGB(SL.col[0]*wk,SL.col[1]*wk,SL.col[2]*wk);const e=w.cover*0.22*(1-0.7*nightness);m.emissive.setRGB(e,e,e);}
   seasonParticles(dt,tAcc,w,ssn);
 }
@@ -8693,6 +8694,10 @@ function frame(now){
   if(wantShot){cursorMesh.visible=false;if(tracer&&tracer.l)tracer.l.visible=false;}
   try{subFx(dt);}catch(e){}
   if(P.car===BOAT&&BOATS[BOAT.k].sub)me.av.group.visible=false;
+  {const nw=performance.now();if(GQ.ft){const d=nw-GQ.ft;if(d<250){GQ.sum=(GQ.sum||0)+d;GQ.n=(GQ.n||0)+1;}}GQ.ft=nw;
+   if(GQ.n>=90&&GQ.base){const av=GQ.sum/GQ.n;GQ.sum=0;GQ.n=0;let np=GQ.cur;
+     if(av>26&&GQ.cur>0.6)np=Math.max(0.55,GQ.cur*0.85);else if(av>30&&GQ.lv!=='low'){GQ.slow=(GQ.slow||0)+1;if(GQ.slow>=2){GQ.slow=0;applyGfx(GQ.lv==='high'?'mid':'low',false);toast('프레임이 낮아 그래픽을 자동으로 낮췄어요');np=GQ.cur;}}else if(av<15&&GQ.cur<GQ.base)np=Math.min(GQ.base,GQ.cur*1.12);
+     if(Math.abs(np-GQ.cur)>0.01){GQ.cur=np;renderer.setPixelRatio(np);try{resize();}catch(e){}}}}
   renderer.render(scene,camera);droneScreen();
   if(wantShot){wantShot=false;finishShot();}
 }
