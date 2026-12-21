@@ -5895,6 +5895,7 @@ function renderHotbar(){
   hb.append(
     el('button',{class:'btn mini'+(buildTool==='place'?' primary':''),type:'button',onclick:()=>{buildTool='place';renderHotbar();}},'놓기'),
     el('button',{class:'btn mini'+(buildTool==='break'?' primary':''),type:'button',onclick:()=>{buildTool='break';renderHotbar();}},'부수기'),
+    el('button',{class:'btn mini'+(buildTool==='dig'?' primary':''),type:'button',onclick:()=>{buildTool='dig';renderHotbar();}},'땅파기 ⛏'),
     el('button',{class:'btn mini'+(buildTool==='ignite'?' primary':''),type:'button',onclick:()=>{buildTool='ignite';renderHotbar();}},'점화 🔥'),
     el('button',{class:'btn mini',type:'button','aria-label':'가구 돌리기',onclick:()=>rotateBuild()},'돌리기 ↻'),
     el('button',{class:'btn mini',type:'button','aria-label':'블록 크기 '+blockSize,onclick:()=>{blockSize=blockSize%3+1;renderHotbar();toast('블록 크기 '+blockSize+'×'+blockSize+'×'+blockSize+(blockSize>1?' (블록 '+blockSize*blockSize*blockSize+'개 사용)':''));}},'크기 '+blockSize));
@@ -5976,6 +5977,7 @@ function updateCursor(){
   const r=aimAt(ptrPos.x,ptrPos.y);let cells=null,ok=false;
   if(r){
     if(buildTool==='break'||buildTool==='ignite'){if(r.hit){cells=[r.hit];ok=canBreak(r.hit)&&(buildTool!=='ignite'||((vox.get(vkey(r.hit[0],r.hit[1],r.hit[2]))||0)&63)===TNT_T);}}
+    else if(buildTool==='dig'){const c=r.hit?null:r.place;if(c){cells=[[c[0],c[1]-1,c[2]]];ok=!digCheck(c);}}
     else{cells=clusterCells(r,blockSize);ok=!placeCheck(cells);}
   }
   if(!cells){cursorMesh.visible=false;return;}
@@ -5984,9 +5986,25 @@ function updateCursor(){
   cursorMesh.scale.set(x1-x0,y1-y0,z1-z0);
   cursorMesh.position.set((x0+x1)/2,(y0+y1)/2,(z0+z1)/2);cursorMesh.material.color.setHex(ok?0x2ee06b:0xe0453a);cursorMesh.visible=true;
 }
+function digCheck(c){
+  const x=c[0]+0.5,z=c[2]+0.5;
+  if(inCityXZ(x,z)||inZoneXZ(c[0],c[2]))return '내 땅·도시·길에서는 땅을 팔 수 없어요';
+  const rs=reservedAt(x,z);if(rs)return rs;
+  const h=terrainH(x,z);
+  if(h<0.9)return '물가나 더 낮은 곳은 팔 수 없어요';
+  if(h<=1.2)return '더 깊이 팔 수 없어요';
+  if(Math.hypot(x-P.x,z-P.z)>10)return '너무 멀어요. 가까이 가서 파 보세요';
+  return null;
+}
 function buildAction(cx,cy,breaking){
   const r=aimAt(cx,cy),o=lotOrigin(S.lot);
   if(!r){toast('블록을 놓을 곳을 눌러 주세요');return;}
+  if(buildTool==='dig'&&!breaking){
+    const c=r.hit?null:r.place;if(!c){toast('땅 위를 눌러 주세요');return;}
+    const er=digCheck(c);if(er){toast(er);return;}
+    const x=c[0]+0.5,z=c[2]+0.5;
+    craterNet(x,z,3.2,1.3);SFX.brk();burst(x,terrainH(x,z)+0.3,z,['#7a5a3a','#5a4128'],12,3);return;
+  }
   if(buildTool==='ignite'&&!breaking){
     const c=r.hit;if(!c)return;
     if(((vox.get(vkey(c[0],c[1],c[2]))||0)&63)!==TNT_T){toast('TNT 블록을 눌러서 점화해요');return;}
@@ -6306,7 +6324,10 @@ function ensureRemote(p){
     {const g0=r.av.group.position,nm=performance.now(),ny=y+(r.cvOff||0);
       if(r.tx!==x||r.ty!==ny||r.tz!==z){
         const far=Math.hypot(x-g0.x,z-g0.z)>30||Math.abs(ny-g0.y)>20;
-        r.sx=g0.x;r.sy=g0.y;r.sz=g0.z;r.st=nm;r.sd=far?0.05:Math.min(1.8,Math.max(0.08,(nm-(r.lastU||nm-150))/1000));r.lastU=nm;}
+        const du=(nm-(r.lastU||nm-150))/1000;
+        if(far||!r.init||du>1.2){r.vx=r.vy=r.vz=0;r.snap=far;}
+        else if(du>0.02){const ix=(x-r.tx)/du,iy=(ny-r.ty)/du,iz=(z-r.tz)/du,a=0.5;r.vx=(r.vx||0)*(1-a)+ix*a;r.vy=(r.vy||0)*(1-a)+iy*a;r.vz=(r.vz||0)*(1-a)+iz*a;}
+        r.lastU=nm;r.ut=nm;}
       r.tx=x;r.ty=ny;r.tz=z;if(Number.isFinite(pr.r))r.tr=pr.r;}
     if(!r.init){r.init=true;r.av.group.position.set(x,y,z);}
   }
@@ -6831,8 +6852,9 @@ function arrvTick(dt){
 function updateRemotes(dt){
   remotes.forEach(r=>{
     const g=r.av.group,k=1-Math.exp(-dt*9);
-    if(r.st!==undefined){const u=Math.min(1,(performance.now()-r.st)/1000/r.sd);g.position.x=r.sx+(r.tx-r.sx)*u;g.position.y=r.sy+(r.ty-r.sy)*u;g.position.z=r.sz+(r.tz-r.sz)*u;}
-    else{g.position.x+=(r.tx-g.position.x)*k;g.position.y+=(r.ty-g.position.y)*k;g.position.z+=(r.tz-g.position.z)*k;}
+    {const age=r.ut?Math.min(0.3,(performance.now()-r.ut)/1000):0,px=r.tx+(r.vx||0)*age,py=r.ty+(r.vy||0)*age,pz=r.tz+(r.vz||0)*age;
+      if(r.snap){g.position.set(px,py,pz);r.snap=false;}
+      else{const kp=1-Math.exp(-dt*12);g.position.x+=(px-g.position.x)*kp;g.position.y+=(py-g.position.y)*kp;g.position.z+=(pz-g.position.z)*kp;}}
     g.rotation.order='YXZ';g.rotation.x+=(((r.av.state.anim==='sleep'||r.av.state.anim==='fall')?-Math.PI/2:0)-g.rotation.x)*k;
     if(Number.isFinite(r.tr)){let d=r.tr-g.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));g.rotation.y+=d*k;}
   });  arrvTick(dt);
