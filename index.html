@@ -4564,7 +4564,8 @@ function waterRender(w,t,normals){
   if(normals)w.g.computeVertexNormals();
 }
 function updateWater(dt,t){
-  if(!WS.length)return;
+  if(WS.length){for(const o of WS.splice(0)){try{world.remove(o.m);o.g.dispose();}catch(e){}}}
+  return;
   const h=Math.min(dt,0.05)*1.5;
   for(const w of WS){
     if(w.sleep<1){let mx=0;for(let s=0;s<2;s++)mx=Math.max(mx,waterStep(w,h));
@@ -7139,6 +7140,7 @@ window.addEventListener('resize',resize);resize();
 
 todCur=0;applyTod();
 applyGfx(GQ.lv,false);
+try{const vb=document.createElement('div');vb.textContent='v1221-water-off';vb.style.cssText='position:fixed;left:6px;bottom:2px;font:10px sans-serif;color:#fff;background:rgba(0,0,0,.45);padding:1px 5px;border-radius:6px;z-index:9999;pointer-events:none';document.body.appendChild(vb);}catch(e){}
 /* ================= Christmas edition ================= */
 var SCOPE={on:false,p:null},SCOPE_M=null;
 var XS=(function(){try{return Object.assign({lamp:'#ffe08a',snow:1,lights:1,bgm:1,vol:0.16},JSON.parse(localStorage.getItem('goaXmas')||'{}'),{lamp:'#ffe08a',vol:0.16});}catch(e){return {lamp:'xmas',snow:1,lights:1,bgm:1,vol:0.16};}})();
