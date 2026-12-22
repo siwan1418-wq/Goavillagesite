@@ -1125,7 +1125,7 @@ const COARSE=window.matchMedia&&matchMedia('(pointer:coarse)').matches;
 const canvas=$('gl');
 let renderer;
 const GQ={lv:'high',sea:2,fa:170,sl:430};
-try{const sv=localStorage.getItem('goaGfx');GQ.lv=(sv==='low'||sv==='mid'||sv==='high')?sv:(COARSE?'mid':'high');}catch(e){GQ.lv=COARSE?'mid':'high';}
+GQ.lv='high';
 try{renderer=new T.WebGLRenderer({canvas,antialias:GQ.lv!=='low',powerPreference:'high-performance'});}
 catch(e){loadmsg.textContent='이 브라우저에서는 3D 화면을 켤 수 없어요.';return;}
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,COARSE?1.6:2));
@@ -5860,10 +5860,6 @@ function openMenu(){
       b.append(mk([['auto','자동'],['spring','봄'],['summer','여름'],['autumn','가을'],['winter','겨울']],WX_OVR.season,v=>{WX_OVR.season=v;try{v?localStorage.setItem('goaSeasonOvr',v):localStorage.removeItem('goaSeasonOvr');}catch(e){}}),
         mk([['auto','자동'],['clear','맑음'],['rain','비'],['storm','뇌우'],['snow','눈'],['fog','안개']],WX_OVR.type,v=>{WX_OVR.type=v;try{v?localStorage.setItem('goaWxOvr',v):localStorage.removeItem('goaWxOvr');}catch(e){}}),
         el('p',{class:'note2',text:'지금: '+wxLabel()+'. 자동이면 실제 달(月)에 맞는 계절과 모두에게 같은 날씨가 나와요. 다른 버튼은 나에게만 보이는 미리보기예요.'}));}
-    b.append(el('h3',{text:'그래픽 설정'}));
-    {const names={low:'낮음',mid:'중간',high:'높음'},row=el('div',{class:'btnrow'}),bts={};
-      ['low','mid','high'].forEach(lv=>{const bt=el('button',{class:'btn'+(GQ.lv===lv?' primary':''),type:'button',onclick:()=>{applyGfx(lv,true);for(const q in bts)bts[q].classList.toggle('primary',q===lv);toast('그래픽: '+names[lv]+(lv==='low'?' · 부드럽게 (계단 현상 제거는 다시 접속하면 적용)':''));}},names[lv]);bts[lv]=bt;row.append(bt);});
-      b.append(row,el('p',{class:'note2',text:'버벅거리면 "낮음"을 고르세요. 낮음: 해상도·그림자·바다 움직임·먼 동물 표시를 줄여요 / 중간: 가볍게 / 높음: 가장 선명하고 그림자가 정밀해요.'}));}
     b.append(el('h3',{text:'조작법'}),el('p',{class:'note2',text:'WASD 이동, Shift 달리기, Space 점프, 드래그로 시점 회전, 휠로 확대, E 상호작용, B 건축, V 시점, M 지도, Enter 채팅. 휴대폰은 왼쪽 조이스틱과 오른쪽 버튼을 써요.'}));
   });
 }
@@ -8713,10 +8709,6 @@ function frame(now){
   if(wantShot){cursorMesh.visible=false;if(tracer&&tracer.l)tracer.l.visible=false;}
   try{subFx(dt);}catch(e){}
   if(P.car===BOAT&&BOATS[BOAT.k].sub)me.av.group.visible=false;
-  {const nw=performance.now();if(GQ.ft){const d=nw-GQ.ft;if(d<250){GQ.sum=(GQ.sum||0)+d;GQ.n=(GQ.n||0)+1;}}GQ.ft=nw;
-   if(GQ.n>=90&&GQ.base){const av=GQ.sum/GQ.n;GQ.sum=0;GQ.n=0;let np=GQ.cur;
-     if(av>26&&GQ.cur>0.6)np=Math.max(0.55,GQ.cur*0.85);else if(av>30&&GQ.lv!=='low'){GQ.slow=(GQ.slow||0)+1;if(GQ.slow>=2){GQ.slow=0;applyGfx(GQ.lv==='high'?'mid':'low',false);toast('프레임이 낮아 그래픽을 자동으로 낮췄어요');np=GQ.cur;}}else if(av<15&&GQ.cur<GQ.base)np=Math.min(GQ.base,GQ.cur*1.12);
-     if(Math.abs(np-GQ.cur)>0.01){GQ.cur=np;renderer.setPixelRatio(np);try{resize();}catch(e){}}}}
   renderer.render(scene,camera);droneScreen();
   if(wantShot){wantShot=false;finishShot();}
 }
