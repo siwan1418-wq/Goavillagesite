@@ -3982,7 +3982,7 @@ function fireGun(){
   P.ry=Math.atan2(aimV.x,aimV.z);
   const mx=P.x+Math.sin(P.ry)*0.8,my=P.y+1.3,mz=P.z+Math.cos(P.ry)*0.8;
   burst(mx,my,mz,G.fl||['#ffd27a','#ffffff'],gk==='shotgun'?9:gk==='sniper'?7:5,gk==='shotgun'?3.2:2.4);
-  let killF=new Set(),dmgTo=new Map(),firstEnd=null,farE=null;
+  let killF=new Set(),dmgTo=new Map(),firstEnd=null,farE=null,heliHit=null;
   const spr=(gk==='sniper'&&!SNP.on)?0.04:G.spr;
   for(let k=0;k<G.pel;k++){
     dirV.set(aimV.x+(Math.random()-0.5)*2*spr,aimV.y+(Math.random()-0.5)*2*spr,aimV.z+(Math.random()-0.5)*2*spr).normalize();
@@ -4019,10 +4019,16 @@ function fireGun(){
         if(dist<=(hy>1?0.3:0.5)&&pr<bp){bp=pr;bf=null;br=null;bb=null;bc=c;head=hy>1;}
       }
     }
+    let bh=null;
+    if(JAIL&&JAIL.state==='chased')for(const h of JAIL.helis){   // 경찰 헬기 명중 판정
+      const gp=h.o.position;toV.set(gp.x-ox,gp.y+1-oy,gp.z-oz);const pr=toV.dot(dirV);if(pr<2||pr>G.rng||pr>=bp)continue;
+      if(Math.hypot(toV.x-dirV.x*pr,toV.y-dirV.y*pr,toV.z-dirV.z*pr)<=3){bp=pr;bf=null;br=null;bb=null;bc=null;bh=h;}
+    }
     const L=bp<1e8?bp:Math.min(40,G.rng);
     if(!firstEnd)firstEnd=[ox+dirV.x*L,oy+dirV.y*L,oz+dirV.z*L];
     const fo=G.fall?(1-0.7*Math.min(1,bp/G.rng)):1;
-    if(bc){copHit(bc,Math.round(G.dmg*(head?1.5:1)*fo));burst(ox+dirV.x*L,oy+dirV.y*L,oz+dirV.z*L,['#ff5a3c','#ffffff'],4,2);}
+    if(bh){heliHit=bh;burst(ox+dirV.x*L,oy+dirV.y*L,oz+dirV.z*L,['#ffd27a','#ffffff'],4,2);}
+    else if(bc){copHit(bc,Math.round(G.dmg*(head?1.5:1)*fo));burst(ox+dirV.x*L,oy+dirV.y*L,oz+dirV.z*L,['#ff5a3c','#ffffff'],4,2);}
     else if(bb){pvBotHit(bb,Math.round(G.dmg*(head?1.5:1)*fo));burst(ox+dirV.x*L,oy+dirV.y*L,oz+dirV.z*L,['#ff5a3c','#ffffff'],4,2);}
     else if(br&&br.pi){dmgTo.set(br.pi,(dmgTo.get(br.pi)||0)+Math.round(G.dmg*(head?1.5:1)*fo));burst(ox+dirV.x*L,oy+dirV.y*L,oz+dirV.z*L,['#ff5a3c','#ffffff'],4,2);}
     else if(bf)killF.add(bf);
@@ -4033,6 +4039,11 @@ function fireGun(){
   if(room){try{room.emit('shot',{a:[mx,my,mz,e[0],e[1],e[2]].map(v=>Math.round(v*10)/10),g:GUN_IDX()}).catch(()=>{});
     if(dmgTo.size)R.hit=0.2;dmgTo.forEach((d,pi)=>room.emit('pvhit',{t:pi,d:Math.min(200,d),f:PV.id,w:G.n}).catch(()=>{}));}catch(er){}}
   killF.forEach(f=>killFauna(f));
+  if(heliHit){   // 한 번 쏠 때 1회로 세요 (산탄도 1회), 100번 맞으면 추락
+    heliHit.hits=(heliHit.hits||0)+1;JAIL.hostile=true;
+    const i=JAIL.helis.indexOf(heliHit);
+    if(heliHit.hits>=100&&i>=0)copDown(i);else toast('🚁 헬기 명중 '+heliHit.hits+' / 100');
+  }
 }
 
 // ---- PvP practice bots (appear when nobody else is in the arena)
