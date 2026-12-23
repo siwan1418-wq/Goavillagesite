@@ -449,7 +449,7 @@ html,body{overscroll-behavior:none;touch-action:manipulation;-webkit-tap-highlig
         <button class="btn sm" data-em="shiver" type="button">덜덜</button>
         <button class="btn sm" data-em="stomp" type="button">발구르기</button>
         <button class="btn sm" data-em="robot" type="button">로봇</button>
-        <button class="btn sm" data-em="guitar" type="button">에어기타</button><button class="btn sm" data-em="dab" type="button">대브</button><button class="btn sm" data-em="jacks" type="button">점핑잭</button><button class="btn sm" data-em="kiss" type="button">뽀뽀</button><button class="btn sm" data-em="angry" type="button">화남</button><button class="btn sm" data-em="zombie" type="button">좀비</button><button class="btn sm" data-em="kneel" type="button">무릎꿇기</button><button class="btn sm" data-em="ballet" type="button">발레</button><button class="btn sm" data-em="headbang" type="button">헤드뱅</button>
+        <button class="btn sm" data-em="guitar" type="button">에어기타</button><button class="btn sm" data-em="dab" type="button">대브</button><button class="btn sm" data-em="jacks" type="button">점핑잭</button><button class="btn sm" data-em="vdance" type="button">승리춤</button><button class="btn sm" data-em="angry" type="button">화남</button><button class="btn sm" data-em="zombie" type="button">좀비</button><button class="btn sm" data-em="kneel" type="button">무릎꿇기</button><button class="btn sm" data-em="ballet" type="button">발레</button><button class="btn sm" data-em="headbang" type="button">헤드뱅</button>
       </div>
       <div id="hotbar" hidden></div>
       <form id="chatbar" hidden autocomplete="off">
@@ -1008,7 +1008,7 @@ const HAIR_NAMES=['짧은 머리','단발','긴 머리','올림머리','포니�
 const HAT_NAMES=['없음','캡','비니','밀짚모자'];
 const BODY_NAMES=['여성형','남성형'],BEARD_NAMES=['없음','까칠','수염','콧수염'];
 const UPPER=new Set(['wave','clap','point','thumbs','salute','heart','cheer','think','flex','victory','kiss','guitar','eat']);
-const ANIMS=['idle','walk','run','dance','sit','wave','clap','swim','fish','jump','chop','mine','sleep','fall','cook','eat','cheer','bow','salute','point','shrug','think','thumbs','spin','laugh','stretch','cry','sipsit','flex','heart','victory','pray','facepalm','yawn','shiver','stomp','robot','guitar','dab','jacks','kiss','angry','zombie','kneel','ballet','headbang'];
+const ANIMS=['idle','walk','run','dance','sit','wave','clap','swim','fish','jump','chop','mine','sleep','fall','cook','eat','cheer','bow','salute','point','shrug','think','thumbs','spin','laugh','stretch','cry','sipsit','flex','heart','victory','pray','facepalm','yawn','shiver','stomp','robot','guitar','dab','jacks','kiss','angry','zombie','kneel','ballet','headbang','vdance'];
 const HEX=/^#[0-9a-fA-F]{6}$/;
 const rItem=a=>a[Math.floor(Math.random()*a.length)];
 function randomLook(){return {sk:rItem(PAL.skin),hs:Math.floor(Math.random()*6),hc:rItem(PAL.hair),tc:rItem(PAL.top),bc:rItem(PAL.bottom),
@@ -3065,6 +3065,7 @@ function poseAvatar(av,dt,t){
     case 'zombie':{const ph=av.tt*3.2;taLx=-1.5;taRx=-1.5;teL=0.1;teR=0.1;taLz=0.1;taRz=-0.1;hrx=0.3;hry=Math.sin(ph*0.5)*0.25;brx=0.2;tlL=Math.sin(ph)*0.35;tlR=-Math.sin(ph)*0.35;tkL=0.1+Math.max(0,Math.sin(ph))*0.3;tkR=0.1+Math.max(0,-Math.sin(ph))*0.3;by=Math.abs(Math.sin(ph))*0.02;smile=0;break;}
     case 'kneel':{by=-0.45;tlL=-0.2;tkL=2.0;tlR=-1.4;tkR=1.5;taLx=-0.3;taRx=-0.3;teL=0.3;teR=0.3;hrx=0.1;smile=1;break;}
     case 'ballet':{const ph=av.tt*3;taLz=2.3;taRz=-2.3;taLx=0;taRx=0;teL=0.25;teR=0.25;tlL=0;tlR=0.1;tkR=0.1;by=0.08+Math.abs(Math.sin(ph*0.5))*0.04;hrx=-0.1;hry=0;if(av.spinA==null)av.spinA=0;av.spinA+=dt*3.2;smile=1.4;break;}
+    case 'vdance':{const ph=av.phase+=dt*9,a=Math.sin(ph),hop=Math.abs(a);taRx=-2.7+Math.max(0,a)*0.9;taLx=-2.7+Math.max(0,-a)*0.9;taRz=-0.35;taLz=0.35;teR=0.3+Math.max(0,a)*1.1;teL=0.3+Math.max(0,-a)*1.1;tlL=Math.max(0,a)*-0.6;tlR=Math.max(0,-a)*-0.6;tkL=Math.max(0,a)*1.1;tkR=Math.max(0,-a)*1.1;by=hop*0.14;hrx=-0.15;hry=a*0.25;brx=-0.05;smile=1.4;break;}
     case 'headbang':{const ph=av.tt*9;hrx=0.2+Math.sin(ph)*0.5;brx=0.1+Math.sin(ph)*0.2;taLx=-0.4;taRx=-0.4;teL=1.6;teR=1.6;taLz=0.3;taRz=-0.3;tlL=-0.3;tlR=0.3;by=Math.abs(Math.sin(ph))*0.03;closed=true;smile=1.2;break;}
     case 'fish':{av.phase+=dt*2;taRx=-1.05+Math.sin(av.phase)*0.05;taLx=-0.8;teR=0.5;teL=0.7;rod=true;hrx=0.12;break;}
     case 'swim':{const ph=av.phase+=dt*5;tlL=Math.sin(ph*2)*0.4;tlR=-tlL;tkL=tkR=0.3;taLx=ph%(Math.PI*2)-Math.PI*2;taRx=(ph+Math.PI)%(Math.PI*2)-Math.PI*2;teL=teR=0.1;brx=1.05;hrx=-0.85;by=-0.15;break;}
@@ -3970,6 +3971,13 @@ function remoteIn(r){if(!r||!(r.pl>0))return false;if(!FF.on)return r.pv===1;con
 function pvOthers(){let n=0;remotes.forEach(r=>{if(remoteIn(r)&&r.init)n++;});for(const b of PV.bots)if(b.alive)n++;return n;}
 // ---- weapon fire (replaces the old single-shot code)
 const dirV=new T.Vector3();
+let milHelis=()=>[],milHeliShot=()=>{};
+// 다른 사람의 총에 내 헬기가 맞음: 100번이면 추락 (여러 명이 쏜 것도 합쳐서 세요)
+function myHeliHit(){
+  if(!HELI.on)return;
+  HELI.hits=(HELI.hits||0)+1;
+  if(HELI.hits>=100){HELI.hits=0;heliCrash();}else toast('🚁 내 헬기 피격 '+HELI.hits+' / 100');
+}
 function fireGun(){
   const gk=curGunOk();
   if(!gunOn||!gk||mode!=='play'||buildMode||gunCd>0||P.work||P.swim||(P.car&&P.car!==HELI&&P.car!==PLN&&P.car!==RIDE)||PV.dead>0)return;
@@ -4020,10 +4028,11 @@ function fireGun(){
       }
     }
     let bh=null;
-    if(JAIL&&JAIL.state==='chased')for(const h of JAIL.helis){   // 경찰 헬기 명중 판정
-      const gp=h.o.position;toV.set(gp.x-ox,gp.y+1-oy,gp.z-oz);const pr=toV.dot(dirV);if(pr<2||pr>G.rng||pr>=bp)continue;
-      if(Math.hypot(toV.x-dirV.x*pr,toV.y-dirV.y*pr,toV.z-dirV.z*pr)<=3){bp=pr;bf=null;br=null;bb=null;bc=null;bh=h;}
-    }
+    {const hs=milHelis();   // 모든 헬기 명중 판정
+      if(JAIL&&JAIL.state==='chased')for(const h of JAIL.helis)hs.push({p:h.o.position,pol:h});
+      for(const [id,r] of remotes)if(r.carK==='heli'&&r.car&&r.car.visible&&r.pi)hs.push({p:r.car.position,pi:r.pi});
+      for(const h of hs){const gp=h.p;toV.set(gp.x-ox,gp.y+1-oy,gp.z-oz);const pr=toV.dot(dirV);if(pr<2||pr>G.rng||pr>=bp)continue;
+        if(Math.hypot(toV.x-dirV.x*pr,toV.y-dirV.y*pr,toV.z-dirV.z*pr)<=3){bp=pr;bf=null;br=null;bb=null;bc=null;bh=h;}}}
     const L=bp<1e8?bp:Math.min(40,G.rng);
     if(!firstEnd)firstEnd=[ox+dirV.x*L,oy+dirV.y*L,oz+dirV.z*L];
     const fo=G.fall?(1-0.7*Math.min(1,bp/G.rng)):1;
@@ -4040,9 +4049,9 @@ function fireGun(){
     if(dmgTo.size)R.hit=0.2;dmgTo.forEach((d,pi)=>room.emit('pvhit',{t:pi,d:Math.min(200,d),f:PV.id,w:G.n}).catch(()=>{}));}catch(er){}}
   killF.forEach(f=>killFauna(f));
   if(heliHit){   // 한 번 쏠 때 1회로 세요 (산탄도 1회), 100번 맞으면 추락
-    heliHit.hits=(heliHit.hits||0)+1;JAIL.hostile=true;
-    const i=JAIL.helis.indexOf(heliHit);
-    if(heliHit.hits>=100&&i>=0)copDown(i);else toast('🚁 헬기 명중 '+heliHit.hits+' / 100');
+    if(heliHit.pol){const h=heliHit.pol,i=JAIL.helis.indexOf(h);h.hits=(h.hits||0)+1;JAIL.hostile=true;
+      if(h.hits>=100&&i>=0)copDown(i);else toast('🚁 헬기 명중 '+h.hits+' / 100');}
+    else{if(heliHit.pi){if(room)room.emit('helihit',{t:heliHit.pi}).catch(()=>{});}else milHeliShot(heliHit.wid);toast('🚁 헬기 명중!');}
   }
 }
 
@@ -6447,6 +6456,7 @@ function applyAdmin(cfg){
     addLine(nm,text,'',nameColor(nm));if(r){say(r.tag,text);r.av.talk=Math.min(3.5,0.5+text.length*0.1);}
   });
   room.on('shot',m=>{if(m.sameTab||!m.data)return;remoteShot(m.data.a,m.data.g|0);});
+  room.on('helihit',m=>{if(!m.sameTab&&m.data&&m.data.t===PV.id)myHeliHit();});
   room.on('pvhit',m=>{if(m.sameTab||!m.data)return;const d=m.data;if(d.t===PV.id&&Number.isFinite(d.d))pvHurt(d.d,String(d.f||''),String(d.w||''));});
   room.on('pvkill',m=>{if(m.sameTab||!m.data)return;const d=m.data;if(!PV.on)return;if(d.k===PV.id&&d.v!==PV.id){PV.kills++;addMoney(20);toast('처치! +20 코인');}sysLine('님이 '+String(d.vn||'상대').slice(0,12)+'님을 쓰러뜨렸어요 ⚔️',(function(){let n='아레나';remotes.forEach(r=>{if(r.pi===d.k)n=r.name;});if(d.k===PV.id)n=myName;return n;})());});
   room.on('dam',m=>{if(m.sameTab||!m.data)return;const i=m.data.i;try{damSet(Number.isInteger(i)&&i>=0?i:null,false);}catch(e){}});
@@ -9886,7 +9896,11 @@ wShots=function(dt){for(let i=WAR.shots.length-1;i>=0;i--){const s=WAR.shots[i],
 function fxTick(dt){for(let i=WAR.fx.length-1;i>=0;i--){const f=WAR.fx[i];f.life-=dt;f.v.y-=f.grav*dt;f.m.position.addScaledVector(f.v,dt);if(f.m.material&&f.m.material.isMaterial)f.m.material.opacity=Math.max(0,f.life/f.max)*(f.op||1);if(f.grow)f.m.scale.addScalar(f.grow*dt);
   if(f.part){const h=gy(f.m.position.x,f.m.position.z)+.3;if(f.m.position.y<h){f.m.position.y=h;f.v.set(0,0,0);}else{f.m.rotation.x+=dt*3;f.m.rotation.z+=dt*2;}}if(f.life<=0){world.remove(f.m);WAR.fx.splice(i,1);}}}
 /* --- 상대 유저 --- */
-function netIn(m){const d=m.data;if(!d||m.sameTab)return;const same=d.m===(WAR.on&&WAR.mode==='battle'?'battle':'free');
+milHelis=()=>[...RU.values()].filter(e=>e.t==='heli'&&e.g.visible).map(e=>({p:e.p,wid:e.wid}));
+milHeliShot=to=>netOut({k:'gun',id:WID,to});
+function netIn(m){const d=m.data;if(!d||m.sameTab)return;
+  if(d.k==='gun'){const u=WAR.me;if(d.to===WID&&WAR.on&&u&&u.t==='heli'&&u.hp>0&&!(WAR.grace>0)){u.hits=(u.hits||0)+1;if(u.hits>=100)wHurt(u,9999);else toast('🚁 내 헬기 피격 '+u.hits+' / 100');}return;}
+  const same=d.m===(WAR.on&&WAR.mode==='battle'?'battle':'free');
   if(d.k==='s'){if(![d.x,d.y,d.z,d.yaw,d.pit,d.rol,d.sp].every(Number.isFinite)||!WT[d.t]||!SIDE[d.s])return;let u=RU.get(d.id);
     if(u&&(u.t!==d.t||u.side!==d.s)){ruDel(d.id);u=null;}
     if(!u){u=wUnit(d.t,1,d.x,d.z,d.s);WAR.u.splice(WAR.u.indexOf(u),1);Object.assign(u,{remote:true,wid:d.id,p:V(d.x,d.y,d.z),q:V(d.x,d.y,d.z)});RU.set(d.id,u);}
